@@ -1,0 +1,2039 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maquetador Técnico — Distribución en Pulgadas (in)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --sidebar: #f1f5f9;
+      --border: #cbd5e1;
+      --card-border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --warning: #d97706;
+      --error: #dc2626;
+      --success: #16a34a;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    html[data-theme="dark"] {
+      --background: #0b1120;
+      --card: #111827;
+      --sidebar: #0f172a;
+      --border: #334155;
+      --card-border: #1e293b;
+      --foreground: #f8fafc;
+      --muted-foreground: #94a3b8;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --warning: #f59e0b;
+      --error: #ef4444;
+      --success: #22c55e;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      color-scheme: light dark;
+      accent-color: var(--primary);
+    }
+
+    /* Accessible toolbar & controls */
+    [role="toolbar"] button {
+      min-inline-size: 32px;
+      min-block-size: 32px;
+    }
+    @media (pointer: coarse) {
+      [role="toolbar"] button {
+        min-inline-size: 40px;
+        min-block-size: 40px;
+      }
+    }
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+    }
+    [role="toolbar"] button[aria-pressed="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    [role="separator"] {
+      border-inline-start: 1px solid var(--border);
+      align-self: stretch;
+      margin-block: 4px;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      button, .panel-transition {
+        transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 120ms ease;
+      }
+    }
+
+    /* Technical SVG canvas interactions */
+    #cad-svg {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    .cad-handle {
+      cursor: pointer;
+    }
+    .cad-handle[data-dir="nw"], .cad-handle[data-dir="se"] { cursor: nwse-resize; }
+    .cad-handle[data-dir="ne"], .cad-handle[data-dir="sw"] { cursor: nesw-resize; }
+    .cad-handle[data-dir="n"],  .cad-handle[data-dir="s"]  { cursor: ns-resize; }
+    .cad-handle[data-dir="e"],  .cad-handle[data-dir="w"]  { cursor: ew-resize; }
+
+    .cad-item-hit { cursor: move; }
+    .tool-measure #cad-svg { cursor: crosshair; }
+    .tool-pan #cad-svg { cursor: grab; }
+    .tool-pan.is-panning #cad-svg { cursor: grabbing; }
+
+    /* Compact tabular numbers */
+    .num-input {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Custom thin scrollbars */
+    .thin-scroll {
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    @media (forced-colors: active) {
+      [role="toolbar"] button[aria-pressed="true"] {
+        background-color: Highlight;
+        color: HighlightText;
+        border-color: Highlight;
+      }
+      [role="separator"] {
+        border-color: ButtonText;
+      }
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased overflow-hidden h-[100dvh] flex flex-col">
+
+  <!-- Live region for screen readers (outside toolbar) -->
+  <p id="a11y-status" role="status" aria-live="polite" class="sr-only"></p>
+
+  <!-- Top Header & CAD Toolbar -->
+  <header class="shrink-0 bg-[var(--card)] border-b border-[var(--border)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-7 h-7 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <path d="M3 9h18M9 21V9"/>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm font-semibold leading-tight truncate">Maquetador Técnico CAD</h1>
+        <p class="text-xs text-[var(--muted-foreground)] leading-tight truncate">Distribución de precisión en pulgadas (in)</p>
+      </div>
+    </div>
+
+    <!-- Main Interactive Toolbar -->
+    <div id="main-toolbar" role="toolbar" focusgroup="toolbar wrap" aria-label="Herramientas de maquetación" aria-controls="cad-svg" class="flex flex-wrap items-center gap-1.5">
+      <!-- Mode Group -->
+      <div role="group" aria-label="Modo de cursor" class="flex items-center gap-1">
+        <button type="button" id="tool-select" data-tool="select" aria-pressed="true" aria-label="Seleccionar y mover (V)" title="Seleccionar y mover (V)"
+          class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium inline-flex items-center gap-1.5 hover:border-[var(--primary)]">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/>
+          </svg>
+          <span class="hidden sm:inline">Selección</span>
+        </button>
+
+        <button type="button" id="tool-measure" data-tool="measure" aria-pressed="false" aria-label="Regla manual (M)" title="Regla manual: medir distancia entre 2 puntos (M)"
+          class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium inline-flex items-center gap-1.5 hover:border-[var(--primary)]">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/>
+            <path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>
+          </svg>
+          <span class="hidden sm:inline">Regla</span>
+        </button>
+
+        <button type="button" id="tool-pan" data-tool="pan" aria-pressed="false" aria-label="Desplazar lienzo (H)" title="Desplazar lienzo (H o Espacio)"
+          class="px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium inline-flex items-center gap-1 hover:border-[var(--primary)]">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/>
+            <path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>
+          </svg>
+        </button>
+      </div>
+
+      <span role="separator" aria-orientation="vertical"></span>
+
+      <!-- Primary Distribute Action -->
+      <div role="group" aria-label="Distribución automática" class="flex items-center gap-1">
+        <button type="button" id="btn-distribute" title="Centrar verticalmente y distribuir espacio horizontal equitativo con bordes (D)"
+          class="px-3 py-1.5 rounded-md border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold inline-flex items-center gap-1.5 hover:opacity-90">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="6" width="6" height="12" rx="1"/>
+            <path d="M4 4v16M20 4v16"/>
+          </svg>
+          <span>Distribuir equitativamente</span>
+        </button>
+      </div>
+
+      <span role="separator" aria-orientation="vertical"></span>
+
+      <!-- View Toggles -->
+      <div role="group" aria-label="Capas de visualización" class="flex items-center gap-1">
+        <button type="button" id="toggle-dims" aria-pressed="true" aria-label="Mostrar u ocultar cotas técnicas" title="Mostrar/ocultar cotas técnicas CAD"
+          class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium inline-flex items-center gap-1.5 hover:border-[var(--primary)]">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7h18M3 7l3-3M3 7l3 3M21 7l-3-3M21 7l-3 3M3 17h18"/>
+          </svg>
+          <span class="hidden md:inline">Cotas</span>
+        </button>
+
+        <button type="button" id="toggle-grid" aria-pressed="true" aria-label="Mostrar u ocultar cuadrícula" title="Mostrar/ocultar cuadrícula en pulgadas"
+          class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium inline-flex items-center gap-1.5 hover:border-[var(--primary)]">
+          <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="1"/>
+            <path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>
+          </svg>
+          <span class="hidden md:inline">Cuadrícula</span>
+        </button>
+      </div>
+
+      <span role="separator" aria-orientation="vertical"></span>
+
+      <!-- Zoom Controls -->
+      <div role="group" aria-label="Zoom del lienzo" class="flex items-center gap-1">
+        <button type="button" id="btn-zoom-out" aria-label="Alejar" title="Alejar (-)"
+          class="px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-mono hover:border-[var(--primary)]">−</button>
+        <button type="button" id="btn-zoom-fit" aria-label="Ajustar a pantalla" title="Ajustar plano a pantalla (0)"
+          class="px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-mono tabular-nums min-w-[52px] hover:border-[var(--primary)]">100%</button>
+        <button type="button" id="btn-zoom-in" aria-label="Acercar" title="Acercar (+)"
+          class="px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-mono hover:border-[var(--primary)]">+</button>
+      </div>
+
+      <span role="separator" aria-orientation="vertical"></span>
+
+      <!-- Export Actions -->
+      <div role="group" aria-label="Exportar plano" class="flex items-center gap-1">
+        <button type="button" id="btn-export-svg" title="Exportar plano vectorial SVG a escala real (in)"
+          class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)]">SVG</button>
+        <button type="button" id="btn-export-png" title="Exportar imagen PNG de alta resolución (300 DPI)"
+          class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)]">PNG</button>
+        <button type="button" id="btn-export-pdf" title="Exportar documento PDF con cotas visibles"
+          class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)]">PDF</button>
+      </div>
+
+      
+      <!-- Theme Toggle -->
+      <button type="button" id="btn-theme-toggle" aria-label="Cambiar tema claro u oscuro" title="Cambiar tema claro/oscuro"
+        class="px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium inline-flex items-center justify-center hover:border-[var(--primary)]">
+        <span id="theme-icon" aria-hidden="true">🌙</span>
+      </button>
+
+      <!-- Mobile Inspector Toggle -->
+      <button type="button" id="btn-toggle-sidebar" aria-expanded="false" aria-label="Abrir panel de propiedades" title="Panel de propiedades"
+        class="lg:hidden px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium inline-flex items-center gap-1">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/>
+        </svg>
+        <span>Panel</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex min-h-0 relative overflow-hidden">
+
+    <!-- Interactive CAD Canvas Viewport -->
+    <main id="viewport" class="flex-1 relative min-w-0 bg-[var(--background)] overflow-hidden flex flex-col">
+      <!-- Overflow Warning Banner (shown only when elements exceed wall width) -->
+      <div id="overflow-banner" class="hidden shrink-0 px-3 py-1.5 bg-[var(--error)] text-[var(--primary-foreground)] text-xs font-medium flex items-center justify-between gap-2">
+        <span id="overflow-banner-text">⚠ Los elementos exceden el ancho de la pared.</span>
+        <button type="button" id="btn-fit-wall" class="underline font-semibold whitespace-nowrap">Ajustar pared</button>
+      </div>
+
+      <!-- Ruler hint banner when Measure tool is active -->
+      <div id="measure-banner" class="hidden shrink-0 px-3 py-1.5 bg-[var(--card)] border-b border-[var(--border)] text-xs flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-[var(--primary)]"></span>
+          <span><strong>Modo Regla:</strong> Haz clic en un punto inicial y luego en un punto final (o arrastra). Snap automático a bordes y esquinas.</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="live-measure-readout" class="font-mono tabular-nums text-[var(--muted-foreground)]"></span>
+          <button type="button" id="btn-clear-measures" class="px-2 py-0.5 rounded border border-[var(--border)] hover:border-[var(--primary)] text-xs">Limpiar mediciones</button>
+        </div>
+      </div>
+
+      <!-- SVG Artboard -->
+      <div id="svg-host" class="flex-1 relative min-h-0 overflow-hidden">
+        <svg id="cad-svg" class="w-full h-full block" role="img" aria-label="Lienzo técnico interactivo en pulgadas">
+          <defs>
+            <marker id="arrow-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 9 1.5 L 1 5 L 9 8.5 z" fill="currentColor" />
+            </marker>
+            <marker id="arrow-end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="currentColor" />
+            </marker>
+            <marker id="arrow-accent-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 9 1.5 L 1 5 L 9 8.5 z" fill="var(--primary)" />
+            </marker>
+            <marker id="arrow-accent-end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="var(--primary)" />
+            </marker>
+            <marker id="arrow-measure-start" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 9 1.5 L 1 5 L 9 8.5 z" fill="var(--warning)" />
+            </marker>
+            <marker id="arrow-measure-end" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="var(--warning)" />
+            </marker>
+          </defs>
+          <g id="layer-grid"></g>
+          <g id="layer-wall"></g>
+          <g id="layer-items"></g>
+          <g id="layer-dims"></g>
+          <g id="layer-measures"></g>
+          <g id="layer-handles"></g>
+          <g id="layer-snap"></g>
+          <g id="layer-rulers"></g>
+        </svg>
+
+        <!-- Floating coordinate & snap pill -->
+        <div class="pointer-events-none absolute bottom-3 left-3 bg-[var(--card)] border border-[var(--border)] rounded-md px-2.5 py-1 text-xs font-mono tabular-nums text-[var(--muted-foreground)] shadow-sm flex items-center gap-3">
+          <span id="cursor-coords">X: 0.00 in  Y: 0.00 in</span>
+          <span class="opacity-40">|</span>
+          <span id="unit-badge" class="text-[var(--foreground)] font-semibold">Unidades: in</span>
+        </div>
+      </div>
+
+      <!-- Bottom Formula & Status Bar -->
+      <footer class="shrink-0 bg-[var(--card)] border-t border-[var(--border)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums">
+          <span>Pared: <strong id="stat-wall" class="text-[var(--foreground)]">3.58 × 1.94 in</strong></span>
+          <span>Elementos: <strong id="stat-count" class="text-[var(--foreground)]">3</strong> (<span id="stat-sum-w">1.75 in</span>)</span>
+          <span>Espacio equitativo: <strong id="stat-gap" class="text-[var(--primary)]">0.46 in</strong></span>
+        </div>
+        <div id="stat-formula" class="font-mono tabular-nums text-[var(--muted-foreground)] truncate">
+          (3.58 − 1.75) / (3 + 1) = 0.46 in
+        </div>
+      </footer>
+    </main>
+
+    <!-- Right Inspector Sidebar -->
+    <aside id="inspector-panel" aria-label="Propiedades y configuración"
+      class="hidden lg:flex flex-col w-80 xl:w-[340px] shrink-0 bg-[var(--sidebar)] border-l border-[var(--border)] min-h-0 overflow-hidden z-30">
+      <div class="flex-1 overflow-y-auto thin-scroll p-3 space-y-4">
+
+        <!-- Section 1: Contenedor ("Pared") -->
+        <section class="bg-[var(--card)] border border-[var(--card-border)] rounded-lg p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Contenedor (Pared)</h2>
+            <span class="text-xs font-mono text-[var(--muted-foreground)]">in</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">Ancho (in)</span>
+              <input id="wall-w" type="number" step="0.01" min="0.25" max="500" value="3.58"
+                class="num-input w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">Alto (in)</span>
+              <input id="wall-h" type="number" step="0.01" min="0.25" max="500" value="1.94"
+                class="num-input w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-[var(--foreground)] cursor-pointer select-none pt-0.5">
+            <input id="opt-auto-distribute" type="checkbox" checked class="rounded" />
+            <span>Auto-distribuir al cambiar medidas</span>
+          </label>
+        </section>
+
+        <!-- Section 2: Elementos ("Logos / Objetos") -->
+        <section class="bg-[var(--card)] border border-[var(--card-border)] rounded-lg p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Elementos (Logos)</h2>
+            <button type="button" id="btn-add-item"
+              class="px-2 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">
+              + Agregar
+            </button>
+          </div>
+
+          <!-- Quick size presets -->
+          <div class="flex flex-wrap items-center gap-1">
+            <span class="text-xs text-[var(--muted-foreground)] mr-1">Rápido:</span>
+            <button type="button" data-preset="1,1" class="preset-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-xs font-mono hover:border-[var(--primary)]">1×1"</button>
+            <button type="button" data-preset="0.5,0.5" class="preset-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-xs font-mono hover:border-[var(--primary)]">0.5×0.5"</button>
+            <button type="button" data-preset="0.25,0.25" class="preset-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-xs font-mono hover:border-[var(--primary)]">0.25×0.25"</button>
+            <button type="button" data-preset="1.5,0.75" class="preset-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-xs font-mono hover:border-[var(--primary)]">1.5×0.75"</button>
+          </div>
+
+          <!-- Items List -->
+          <ul id="items-list" class="space-y-1.5" aria-label="Lista de elementos en la pared"></ul>
+        </section>
+
+        <!-- Section 3: Selected Element Inspector -->
+        <section id="selected-item-panel" class="bg-[var(--card)] border border-[var(--card-border)] rounded-lg p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Elemento Seleccionado</h2>
+            <span id="sel-badge" class="text-xs font-mono text-[var(--primary)]"></span>
+          </div>
+          <div id="sel-empty" class="text-xs text-[var(--muted-foreground)] py-1">
+            Haz clic en un elemento del lienzo o de la lista para editar sus medidas, posición o cargar una imagen de logo.
+          </div>
+          <div id="sel-form" class="hidden space-y-2.5">
+            <label class="block space-y-1">
+              <span class="text-xs text-[var(--muted-foreground)]">Etiqueta / Nombre</span>
+              <input id="sel-name" type="text"
+                class="w-full px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+            </label>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">Ancho (in)</span>
+                <input id="sel-w" type="number" step="0.01" min="0.05" max="500"
+                  class="num-input w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">Alto (in)</span>
+                <input id="sel-h" type="number" step="0.01" min="0.05" max="500"
+                  class="num-input w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">Posición X (in)</span>
+                <input id="sel-x" type="number" step="0.01"
+                  class="num-input w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+              <label class="block space-y-1">
+                <span class="text-xs text-[var(--muted-foreground)]">Posición Y (in)</span>
+                <input id="sel-y" type="number" step="0.01"
+                  class="num-input w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
+              </label>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <label class="flex items-center gap-2 text-xs cursor-pointer">
+                <input id="sel-lock-ratio" type="checkbox" class="rounded" />
+                <span>Mantener proporción</span>
+              </label>
+              <label class="flex items-center gap-1.5 text-xs cursor-pointer">
+                <span class="text-[var(--muted-foreground)]">Color</span>
+                <input id="sel-color" type="color" class="w-6 h-6 rounded border border-[var(--border)] bg-transparent cursor-pointer p-0" />
+              </label>
+            </div>
+            <!-- Upload custom logo image -->
+            <div class="pt-1 border-t border-[var(--card-border)] flex items-center justify-between gap-2">
+              <label class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium cursor-pointer hover:border-[var(--primary)] inline-flex items-center gap-1.5">
+                <input id="sel-image-input" type="file" accept="image/*,.svg" class="sr-only" />
+                <span>Cargar imagen / SVG</span>
+              </label>
+              <button type="button" id="btn-remove-image" class="hidden text-xs text-[var(--muted-foreground)] hover:text-[var(--error)]">Quitar imagen</button>
+            </div>
+            <div class="flex items-center gap-1.5 pt-1">
+              <button type="button" id="btn-dup-item" class="flex-1 px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs hover:border-[var(--primary)]">Duplicar</button>
+              <button type="button" id="btn-del-item" class="flex-1 px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--error)] hover:border-[var(--error)]">Eliminar</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 4: Cotas y Cuadrícula -->
+        <section class="bg-[var(--card)] border border-[var(--card-border)] rounded-lg p-3 space-y-2">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Cotas y Cuadrícula</h2>
+          <div class="space-y-1.5 text-xs">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="dim-wall" type="checkbox" checked class="rounded" />
+              <span>Cotas de la pared (ancho y alto)</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="dim-items" type="checkbox" checked class="rounded" />
+              <span>Cotas de cada elemento</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="dim-gaps" type="checkbox" checked class="rounded" />
+              <span>Cotas de espacios y bordes</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="opt-snap" type="checkbox" checked class="rounded" />
+              <span>Snap magnético en regla y arrastre</span>
+            </label>
+          </div>
+          <label class="flex items-center justify-between gap-2 text-xs pt-1">
+            <span class="text-[var(--muted-foreground)]">Paso de cuadrícula</span>
+            <select id="grid-step" class="px-2 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-mono">
+              <option value="0.125">0.125 in (1/8")</option>
+              <option value="0.25" selected>0.25 in (1/4")</option>
+              <option value="0.5">0.50 in (1/2")</option>
+              <option value="1">1.00 in</option>
+            </select>
+          </label>
+        </section>
+
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    (() => {
+      // =========================================================================
+      // 1. State & Constants (100% inches internally)
+      // =========================================================================
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      const PALETTE = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#ef4444'];
+
+      let nextId = 1;
+      const state = {
+        wall: { w: 3.58, h: 1.94 },
+        items: [
+          { id: nextId++, name: 'Logo 1', w: 1.00, h: 1.00, x: 0, y: 0, color: PALETTE[0], image: null },
+          { id: nextId++, name: 'Logo 2', w: 0.50, h: 0.50, x: 0, y: 0, color: PALETTE[1], image: null },
+          { id: nextId++, name: 'Logo 3', w: 0.25, h: 0.25, x: 0, y: 0, color: PALETTE[2], image: null }
+        ],
+        selectedId: 1,
+        selectedTarget: 'item', // 'item' | 'wall' | null
+        tool: 'select', // 'select' | 'measure' | 'pan'
+        autoDistribute: true,
+        showGrid: true,
+        gridStep: 0.25,
+        showDims: true,
+        dimWall: true,
+        dimItems: true,
+        dimGaps: true,
+        snapEnabled: true,
+        // Manual measurements: [{ id, x1, y1, x2, y2 }]
+        measures: [],
+        activeMeasure: null, // { x1, y1, x2, y2 } while dragging/placing
+        // View transform: screenX = view.ox + inchX * view.ppi
+        view: { ox: 120, oy: 120, ppi: 140 },
+        hoverSnap: null
+      };
+
+      // =========================================================================
+      // 2. DOM References
+      // =========================================================================
+      const $ = (id) => document.getElementById(id);
+      const svg = $('cad-svg');
+      const svgHost = $('svg-host');
+      const viewport = $('viewport');
+      const layerGrid = $('layer-grid');
+      const layerWall = $('layer-wall');
+      const layerItems = $('layer-items');
+      const layerDims = $('layer-dims');
+      const layerMeasures = $('layer-measures');
+      const layerHandles = $('layer-handles');
+      const layerSnap = $('layer-snap');
+      const layerRulers = $('layer-rulers');
+
+      const a11yStatus = $('a11y-status');
+      const wallWInput = $('wall-w');
+      const wallHInput = $('wall-h');
+      const optAutoDist = $('opt-auto-distribute');
+      const itemsListEl = $('items-list');
+      const selEmpty = $('sel-empty');
+      const selForm = $('sel-form');
+      const selBadge = $('sel-badge');
+      const selName = $('sel-name');
+      const selW = $('sel-w');
+      const selH = $('sel-h');
+      const selX = $('sel-x');
+      const selY = $('sel-y');
+      const selLockRatio = $('sel-lock-ratio');
+      const selColor = $('sel-color');
+      const selImageInput = $('sel-image-input');
+      const btnRemoveImage = $('btn-remove-image');
+      const overflowBanner = $('overflow-banner');
+      const overflowBannerText = $('overflow-banner-text');
+      const measureBanner = $('measure-banner');
+      const liveMeasureReadout = $('live-measure-readout');
+      const cursorCoords = $('cursor-coords');
+      const statWall = $('stat-wall');
+      const statCount = $('stat-count');
+      const statSumW = $('stat-sum-w');
+      const statGap = $('stat-gap');
+      const statFormula = $('stat-formula');
+      const btnZoomFit = $('btn-zoom-fit');
+      const inspectorPanel = $('inspector-panel');
+
+      function announce(msg) {
+        a11yStatus.textContent = '';
+        requestAnimationFrame(() => { a11yStatus.textContent = msg; });
+      }
+
+      // =========================================================================
+      // 3. Formatting & Coordinate Math
+      // =========================================================================
+      const fmt = (v) => `${Number(v).toFixed(2)} in`;
+      const round2 = (v) => Math.round(v * 100) / 100;
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+
+      function inToPxX(x) { return state.view.ox + x * state.view.ppi; }
+      function inToPxY(y) { return state.view.oy + y * state.view.ppi; }
+      function pxToInX(px) { return (px - state.view.ox) / state.view.ppi; }
+      function pxToInY(py) { return (py - state.view.oy) / state.view.ppi; }
+
+      function getSvgPoint(evt) {
+        const rect = svg.getBoundingClientRect();
+        const px = evt.clientX - rect.left;
+        const py = evt.clientY - rect.top;
+        return { px, py, ix: pxToInX(px), iy: pxToInY(py) };
+      }
+
+      function computeEqualGap() {
+        const n = state.items.length;
+        const sumW = state.items.reduce((acc, it) => acc + it.w, 0);
+        const gap = (state.wall.w - sumW) / (n + 1);
+        return { n, sumW, gap };
+      }
+
+      function distributeEqually(silent = false) {
+        const { n, sumW, gap } = computeEqualGap();
+        let cursorX = gap;
+        for (const item of state.items) {
+          item.x = cursorX;
+          item.y = (state.wall.h - item.h) / 2;
+          cursorX += item.w + gap;
+        }
+        render();
+        syncInspector();
+        if (!silent) {
+          announce(`Distribuidos ${n} elementos con espacio de ${fmt(gap)}`);
+        }
+      }
+
+      function fitToScreen() {
+        const rect = svgHost.getBoundingClientRect();
+        if (rect.width < 20 || rect.height < 20) return;
+        const marginPx = 110;
+        const availW = Math.max(80, rect.width - marginPx * 2);
+        const availH = Math.max(80, rect.height - marginPx * 2);
+        const ppi = Math.min(availW / Math.max(state.wall.w, 0.5), availH / Math.max(state.wall.h, 0.5));
+        state.view.ppi = clamp(ppi, 12, 800);
+        state.view.ox = (rect.width - state.wall.w * state.view.ppi) / 2;
+        state.view.oy = (rect.height - state.wall.h * state.view.ppi) / 2 + 10;
+        render();
+      }
+
+      // =========================================================================
+      // 4. SVG Creation Helpers
+      // =========================================================================
+      function el(tag, attrs = {}, parent = null) {
+        const node = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          node.setAttribute(k, String(v));
+        }
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      function getThemeColors() {
+        const cs = getComputedStyle(document.documentElement);
+        const get = (v, fb) => cs.getPropertyValue(v).trim() || fb;
+        return {
+          bg: get('--background', '#0f172a'),
+          card: get('--card', '#1e293b'),
+          border: get('--border', '#334155'),
+          fg: get('--foreground', '#f8fafc'),
+          muted: get('--muted-foreground', '#94a3b8'),
+          primary: get('--primary', '#3b82f6'),
+          warning: get('--warning', '#f59e0b'),
+          error: get('--error', '#ef4444')
+        };
+      }
+
+      // Draw a technical CAD dimension line between two inch coordinates
+      function drawDimensionLine(parent, opts) {
+        const {
+          x1, y1, x2, y2, // anchor points in inches
+          offsetPx,       // perpendicular offset in screen px
+          orientation,    // 'h' | 'v'
+          label,
+          color,
+          markerPrefix = 'arrow',
+          bgFill,
+          fontSize = 12
+        } = opts;
+
+        const sx1 = inToPxX(x1), sy1 = inToPxY(y1);
+        const sx2 = inToPxX(x2), sy2 = inToPxY(y2);
+        const g = el('g', { color }, parent);
+
+        let dx1, dy1, dx2, dy2;
+        if (orientation === 'h') {
+          dx1 = sx1; dx2 = sx2;
+          dy1 = sy1 + offsetPx; dy2 = sy2 + offsetPx;
+          // Extension lines (witness lines)
+          const extSign = offsetPx >= 0 ? 1 : -1;
+          el('line', { x1: sx1, y1: sy1 + extSign * 4, x2: dx1, y2: dy1 + extSign * 6, stroke: color, 'stroke-width': 1, 'stroke-opacity': 0.55 }, g);
+          el('line', { x1: sx2, y1: sy2 + extSign * 4, x2: dx2, y2: dy2 + extSign * 6, stroke: color, 'stroke-width': 1, 'stroke-opacity': 0.55 }, g);
+        } else {
+          dy1 = sy1; dy2 = sy2;
+          dx1 = sx1 + offsetPx; dx2 = sx2 + offsetPx;
+          const extSign = offsetPx >= 0 ? 1 : -1;
+          el('line', { x1: sx1 + extSign * 4, y1: sy1, x2: dx1 + extSign * 6, y2: dy1, stroke: color, 'stroke-width': 1, 'stroke-opacity': 0.55 }, g);
+          el('line', { x1: sx2 + extSign * 4, y1: sy2, x2: dx2 + extSign * 6, y2: dy2, stroke: color, 'stroke-width': 1, 'stroke-opacity': 0.55 }, g);
+        }
+
+        const spanPx = Math.hypot(dx2 - dx1, dy2 - dy1);
+        const showArrows = spanPx >= 18;
+        const lineAttrs = {
+          x1: dx1, y1: dy1, x2: dx2, y2: dy2,
+          stroke: color, 'stroke-width': 1.25
+        };
+        if (showArrows) {
+          lineAttrs['marker-start'] = `url(#${markerPrefix}-start)`;
+          lineAttrs['marker-end'] = `url(#${markerPrefix}-end)`;
+        }
+        el('line', lineAttrs, g);
+
+        // Label badge centered on the dimension line
+        const mx = (dx1 + dx2) / 2;
+        const my = (dy1 + dy2) / 2;
+        const textW = Math.max(46, label.length * (fontSize * 0.62) + 10);
+        const textH = fontSize + 6;
+
+        // If span is very small, place pill slightly offset so it remains readable
+        let lx = mx, ly = my;
+        if (orientation === 'h' && spanPx < textW + 8) {
+          ly = my + (offsetPx >= 0 ? textH * 0.85 : -textH * 0.85);
+        }
+
+        const labelG = el('g', {
+          transform: orientation === 'v' ? `translate(${lx},${ly}) rotate(-90)` : `translate(${lx},${ly})`
+        }, g);
+
+        el('rect', {
+          x: -textW / 2, y: -textH / 2, width: textW, height: textH, rx: 3,
+          fill: bgFill, stroke: color, 'stroke-width': 0.75, 'stroke-opacity': 0.45
+        }, labelG);
+
+        const txt = el('text', {
+          x: 0, y: fontSize * 0.34,
+          'text-anchor': 'middle',
+          'font-size': fontSize,
+          'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace',
+          'font-weight': '600',
+          fill: color
+        }, labelG);
+        txt.textContent = label;
+      }
+
+      // =========================================================================
+      // 5. Render Engine
+      // =========================================================================
+      function render() {
+        const theme = getThemeColors();
+        const rect = svgHost.getBoundingClientRect();
+        const vw = Math.max(100, rect.width);
+        const vh = Math.max(100, rect.height);
+
+        // Clear layers
+        [layerGrid, layerWall, layerItems, layerDims, layerMeasures, layerHandles, layerSnap, layerRulers].forEach(l => l.replaceChildren());
+
+        // --- A. Grid ---
+        if (state.showGrid) {
+          const step = state.gridStep;
+          const minInX = Math.floor(pxToInX(0) / step) * step;
+          const maxInX = Math.ceil(pxToInX(vw) / step) * step;
+          const minInY = Math.floor(pxToInY(0) / step) * step;
+          const maxInY = Math.ceil(pxToInY(vh) / step) * step;
+
+          const gridPx = step * state.view.ppi;
+          const effectiveStep = gridPx < 8 ? step * 4 : gridPx < 14 ? step * 2 : step;
+
+          for (let gx = Math.floor(minInX / effectiveStep) * effectiveStep; gx <= maxInX; gx = Math.round((gx + effectiveStep) * 1000) / 1000) {
+            const px = inToPxX(gx);
+            const isMajor = Math.abs(gx - Math.round(gx)) < 0.001;
+            el('line', {
+              x1: px, y1: 0, x2: px, y2: vh,
+              stroke: theme.border,
+              'stroke-width': isMajor ? 1 : 0.6,
+              'stroke-opacity': isMajor ? 0.55 : 0.25
+            }, layerGrid);
+          }
+          for (let gy = Math.floor(minInY / effectiveStep) * effectiveStep; gy <= maxInY; gy = Math.round((gy + effectiveStep) * 1000) / 1000) {
+            const py = inToPxY(gy);
+            const isMajor = Math.abs(gy - Math.round(gy)) < 0.001;
+            el('line', {
+              x1: 0, y1: py, x2: vw, y2: py,
+              stroke: theme.border,
+              'stroke-width': isMajor ? 1 : 0.6,
+              'stroke-opacity': isMajor ? 0.55 : 0.25
+            }, layerGrid);
+          }
+        }
+
+        // --- B. Wall ("Pared") ---
+        const wx = inToPxX(0), wy = inToPxY(0);
+        const ww = state.wall.w * state.view.ppi;
+        const wh = state.wall.h * state.view.ppi;
+
+        el('rect', {
+          x: wx, y: wy, width: ww, height: wh,
+          fill: theme.card,
+          'fill-opacity': 0.85,
+          stroke: state.selectedTarget === 'wall' ? theme.primary : theme.fg,
+          'stroke-width': state.selectedTarget === 'wall' ? 2.5 : 1.75,
+          'data-hit': 'wall'
+        }, layerWall);
+
+        // Horizontal center guideline inside wall
+        el('line', {
+          x1: wx, y1: wy + wh / 2, x2: wx + ww, y2: wy + wh / 2,
+          stroke: theme.muted,
+          'stroke-width': 0.8,
+          'stroke-dasharray': '4 4',
+          'stroke-opacity': 0.45,
+          'pointer-events': 'none'
+        }, layerWall);
+
+        // --- C. Elements ("Logos / Objetos") ---
+        for (const item of state.items) {
+          const ix = inToPxX(item.x);
+          const iy = inToPxY(item.y);
+          const iw = item.w * state.view.ppi;
+          const ih = item.h * state.view.ppi;
+          const isSel = state.selectedTarget === 'item' && state.selectedId === item.id;
+
+          const g = el('g', { 'data-item-id': item.id, class: 'cad-item-hit' }, layerItems);
+
+          el('rect', {
+            x: ix, y: iy, width: iw, height: ih,
+            fill: item.color,
+            'fill-opacity': item.image ? 0.08 : 0.18,
+            stroke: isSel ? theme.primary : item.color,
+            'stroke-width': isSel ? 2.5 : 1.5
+          }, g);
+
+          if (item.image) {
+            el('image', {
+              href: item.image,
+              x: ix + 2, y: iy + 2,
+              width: Math.max(0, iw - 4), height: Math.max(0, ih - 4),
+              preserveAspectRatio: 'xMidYMid meet',
+              'pointer-events': 'none'
+            }, g);
+          } else {
+            // Subtle technical crosshairs inside placeholder logo
+            el('line', {
+              x1: ix, y1: iy, x2: ix + iw, y2: iy + ih,
+              stroke: item.color, 'stroke-width': 0.75, 'stroke-opacity': 0.25, 'pointer-events': 'none'
+            }, g);
+            el('line', {
+              x1: ix + iw, y1: iy, x2: ix, y2: iy + ih,
+              stroke: item.color, 'stroke-width': 0.75, 'stroke-opacity': 0.25, 'pointer-events': 'none'
+            }, g);
+          }
+
+          // Label inside item if it fits
+          if (iw >= 34 && ih >= 22) {
+            const label = el('text', {
+              x: ix + iw / 2,
+              y: iy + ih / 2 + (ih >= 38 ? -2 : 4),
+              'text-anchor': 'middle',
+              'font-size': 12,
+              'font-weight': '600',
+              fill: theme.fg,
+              'pointer-events': 'none'
+            }, g);
+            label.textContent = item.name;
+
+            if (ih >= 38 && iw >= 56) {
+              const sub = el('text', {
+                x: ix + iw / 2,
+                y: iy + ih / 2 + 13,
+                'text-anchor': 'middle',
+                'font-size': 12,
+                'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                fill: theme.muted,
+                'pointer-events': 'none'
+              }, g);
+              sub.textContent = `${item.w.toFixed(2)}×${item.h.toFixed(2)}"`;
+            }
+          }
+        }
+
+        // --- D. Technical CAD Dimensions ---
+        if (state.showDims) {
+          // 1. Wall dimensions (top & left)
+          if (state.dimWall) {
+            drawDimensionLine(layerDims, {
+              x1: 0, y1: 0, x2: state.wall.w, y2: 0,
+              offsetPx: -44, orientation: 'h',
+              label: fmt(state.wall.w),
+              color: theme.fg, markerPrefix: 'arrow', bgFill: theme.bg
+            });
+            drawDimensionLine(layerDims, {
+              x1: 0, y1: 0, x2: 0, y2: state.wall.h,
+              offsetPx: -44, orientation: 'v',
+              label: fmt(state.wall.h),
+              color: theme.fg, markerPrefix: 'arrow', bgFill: theme.bg
+            });
+          }
+
+          // 2. Per-item width & height dimensions
+          if (state.dimItems) {
+            for (const item of state.items) {
+              // Width dimension just above item
+              drawDimensionLine(layerDims, {
+                x1: item.x, y1: item.y, x2: item.x + item.w, y2: item.y,
+                offsetPx: -18, orientation: 'h',
+                label: fmt(item.w),
+                color: theme.muted, markerPrefix: 'arrow', bgFill: theme.bg
+              });
+              // Height dimension on right side of item
+              drawDimensionLine(layerDims, {
+                x1: item.x + item.w, y1: item.y, x2: item.x + item.w, y2: item.y + item.h,
+                offsetPx: 18, orientation: 'v',
+                label: fmt(item.h),
+                color: theme.muted, markerPrefix: 'arrow', bgFill: theme.bg
+              });
+            }
+          }
+
+          // 3. Automatic gap dimensions (left edge -> item0 -> ... -> itemN -> right edge)
+          if (state.dimGaps && state.items.length > 0) {
+            const sorted = [...state.items].sort((a, b) => a.x - b.x);
+            const gaps = [];
+            // Left wall to first element
+            gaps.push({ x1: 0, x2: sorted[0].x });
+            // Between consecutive elements
+            for (let i = 0; i < sorted.length - 1; i++) {
+              gaps.push({ x1: sorted[i].x + sorted[i].w, x2: sorted[i + 1].x });
+            }
+            // Last element to right wall
+            const last = sorted[sorted.length - 1];
+            gaps.push({ x1: last.x + last.w, x2: state.wall.w });
+
+            gaps.forEach((gp, idx) => {
+              const dist = gp.x2 - gp.x1;
+              const isNeg = dist < -0.001;
+              // Stagger offset slightly if gaps are tight on screen
+              const spanPx = Math.abs(dist) * state.view.ppi;
+              const stagger = (spanPx < 54 && idx % 2 === 1) ? 24 : 0;
+              drawDimensionLine(layerDims, {
+                x1: gp.x1, y1: state.wall.h, x2: gp.x2, y2: state.wall.h,
+                offsetPx: 30 + stagger, orientation: 'h',
+                label: fmt(dist),
+                color: isNeg ? theme.error : theme.primary,
+                markerPrefix: isNeg ? 'arrow' : 'arrow-accent',
+                bgFill: theme.bg
+              });
+            });
+          }
+        }
+
+        // --- E. Manual Measurements (Ruler Tool) ---
+        const allMeasures = [...state.measures];
+        if (state.activeMeasure) allMeasures.push({ ...state.activeMeasure, live: true });
+
+        for (const m of allMeasures) {
+          const sx1 = inToPxX(m.x1), sy1 = inToPxY(m.y1);
+          const sx2 = inToPxX(m.x2), sy2 = inToPxY(m.y2);
+          const dx = m.x2 - m.x1;
+          const dy = m.y2 - m.y1;
+          const dist = Math.hypot(dx, dy);
+
+          const g = el('g', { color: theme.warning }, layerMeasures);
+
+          // Dashed ΔX / ΔY projection guides if diagonal
+          if (Math.abs(dx) > 0.01 && Math.abs(dy) > 0.01) {
+            el('polyline', {
+              points: `${sx1},${sy1} ${sx2},${sy1} ${sx2},${sy2}`,
+              fill: 'none', stroke: theme.warning, 'stroke-width': 1, 'stroke-dasharray': '3 3', 'stroke-opacity': 0.55
+            }, g);
+          }
+
+          el('line', {
+            x1: sx1, y1: sy1, x2: sx2, y2: sy2,
+            stroke: theme.warning, 'stroke-width': 1.75,
+            'marker-start': 'url(#arrow-measure-start)',
+            'marker-end': 'url(#arrow-measure-end)'
+          }, g);
+
+          el('circle', { cx: sx1, cy: sy1, r: 3.5, fill: theme.warning }, g);
+          el('circle', { cx: sx2, cy: sy2, r: 3.5, fill: theme.warning }, g);
+
+          const mx = (sx1 + sx2) / 2;
+          const my = (sy1 + sy2) / 2 - 14;
+          const labelText = (Math.abs(dx) > 0.01 && Math.abs(dy) > 0.01)
+            ? `${dist.toFixed(2)} in (ΔX:${Math.abs(dx).toFixed(2)} ΔY:${Math.abs(dy).toFixed(2)})`
+            : `${dist.toFixed(2)} in`;
+          const tw = Math.max(58, labelText.length * 7.2 + 12);
+
+          el('rect', {
+            x: mx - tw / 2, y: my - 10, width: tw, height: 20, rx: 4,
+            fill: theme.bg, stroke: theme.warning, 'stroke-width': 1
+          }, g);
+          const txt = el('text', {
+            x: mx, y: my + 4, 'text-anchor': 'middle',
+            'font-size': 12, 'font-family': 'ui-monospace, SFMono-Regular, Menlo, monospace',
+            'font-weight': '700', fill: theme.warning
+          }, g);
+          txt.textContent = labelText;
+        }
+
+        // --- F. Resize Handles (Wall + Selected Item) ---
+        if (state.tool === 'select') {
+          // Wall resize handles (right, bottom, bottom-right)
+          drawHandles(layerHandles, 0, 0, state.wall.w, state.wall.h, 'wall', null, theme.fg, theme.bg, ['e', 's', 'se']);
+
+          // Selected item handles (all 8)
+          if (state.selectedTarget === 'item') {
+            const item = state.items.find(i => i.id === state.selectedId);
+            if (item) {
+              drawHandles(layerHandles, item.x, item.y, item.w, item.h, 'item', item.id, theme.primary, theme.bg, ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']);
+            }
+          }
+        }
+
+        // --- G. Hover Snap Indicator ---
+        if (state.hoverSnap) {
+          const sx = inToPxX(state.hoverSnap.x);
+          const sy = inToPxY(state.hoverSnap.y);
+          el('circle', {
+            cx: sx, cy: sy, r: 6,
+            fill: 'none', stroke: theme.warning, 'stroke-width': 2
+          }, layerSnap);
+          el('circle', { cx: sx, cy: sy, r: 2.5, fill: theme.warning }, layerSnap);
+        }
+
+        // --- H. Top & Left Inch Rulers ---
+        drawRulers(layerRulers, vw, vh, theme);
+
+        // --- I. Update Status Bar & Overflow Warning ---
+        updateStatusBar();
+      }
+
+      function drawHandles(parent, ix, iy, iw, ih, targetType, itemId, strokeColor, fillColor, dirs) {
+        const x1 = inToPxX(ix), y1 = inToPxY(iy);
+        const x2 = inToPxX(ix + iw), y2 = inToPxY(iy + ih);
+        const xm = (x1 + x2) / 2, ym = (y1 + y2) / 2;
+        const coords = {
+          nw: [x1, y1], n: [xm, y1], ne: [x2, y1],
+          e: [x2, ym], se: [x2, y2], s: [xm, y2],
+          sw: [x1, y2], w: [x1, ym]
+        };
+        const size = targetType === 'wall' ? 9 : 8;
+        for (const dir of dirs) {
+          const [hx, hy] = coords[dir];
+          el('rect', {
+            x: hx - size / 2, y: hy - size / 2, width: size, height: size, rx: 1.5,
+            fill: fillColor, stroke: strokeColor, 'stroke-width': 1.75,
+            class: 'cad-handle',
+            'data-handle-target': targetType,
+            'data-item-id': itemId ?? '',
+            'data-dir': dir
+          }, parent);
+        }
+      }
+
+      function drawRulers(parent, vw, vh, theme) {
+        const rulerSize = 24;
+        // Top ruler background
+        el('rect', { x: 0, y: 0, width: vw, height: rulerSize, fill: theme.card, stroke: theme.border, 'stroke-width': 0.75 }, parent);
+        // Left ruler background
+        el('rect', { x: 0, y: 0, width: rulerSize, height: vh, fill: theme.card, stroke: theme.border, 'stroke-width': 0.75 }, parent);
+        // Corner box
+        el('rect', { x: 0, y: 0, width: rulerSize, height: rulerSize, fill: theme.card, stroke: theme.border, 'stroke-width': 0.75 }, parent);
+        const cornerTxt = el('text', { x: 12, y: 16, 'text-anchor': 'middle', 'font-size': 12, 'font-family': 'ui-monospace, monospace', fill: theme.muted }, parent);
+        cornerTxt.textContent = 'in';
+
+        const majorIn = state.view.ppi < 35 ? 2 : state.view.ppi < 70 ? 1 : 0.5;
+        const subDivs = 4;
+        const minorIn = majorIn / subDivs;
+
+        // Horizontal ticks
+        const startX = Math.floor(pxToInX(rulerSize) / minorIn) * minorIn;
+        const endX = Math.ceil(pxToInX(vw) / minorIn) * minorIn;
+        for (let v = startX; v <= endX; v = Math.round((v + minorIn) * 10000) / 10000) {
+          const px = inToPxX(v);
+          if (px < rulerSize) continue;
+          const isMajor = Math.abs((v / majorIn) - Math.round(v / majorIn)) < 0.01;
+          el('line', {
+            x1: px, y1: isMajor ? 10 : 17, x2: px, y2: rulerSize,
+            stroke: theme.muted, 'stroke-width': isMajor ? 1 : 0.7
+          }, parent);
+          if (isMajor) {
+            const t = el('text', { x: px + 3, y: 12, 'font-size': 12, 'font-family': 'ui-monospace, monospace', fill: theme.muted }, parent);
+            t.textContent = Number.isInteger(v) ? `${v}` : v.toFixed(1);
+          }
+        }
+
+        // Vertical ticks
+        const startY = Math.floor(pxToInY(rulerSize) / minorIn) * minorIn;
+        const endY = Math.ceil(pxToInY(vh) / minorIn) * minorIn;
+        for (let v = startY; v <= endY; v = Math.round((v + minorIn) * 10000) / 10000) {
+          const py = inToPxY(v);
+          if (py < rulerSize) continue;
+          const isMajor = Math.abs((v / majorIn) - Math.round(v / majorIn)) < 0.01;
+          el('line', {
+            x1: isMajor ? 10 : 17, y1: py, x2: rulerSize, y2: py,
+            stroke: theme.muted, 'stroke-width': isMajor ? 1 : 0.7
+          }, parent);
+          if (isMajor) {
+            const t = el('text', {
+              x: 12, y: py + 3,
+              transform: `rotate(-90 12 ${py + 3})`,
+              'font-size': 12, 'font-family': 'ui-monospace, monospace', fill: theme.muted
+            }, parent);
+            t.textContent = Number.isInteger(v) ? `${v}` : v.toFixed(1);
+          }
+        }
+      }
+
+      function updateStatusBar() {
+        const { n, sumW, gap } = computeEqualGap();
+        statWall.textContent = `${state.wall.w.toFixed(2)} × ${state.wall.h.toFixed(2)} in`;
+        statCount.textContent = String(n);
+        statSumW.textContent = fmt(sumW);
+        statGap.textContent = fmt(gap);
+        statFormula.textContent = `(${state.wall.w.toFixed(2)} − ${sumW.toFixed(2)}) / (${n} + 1) = ${gap.toFixed(2)} in`;
+        btnZoomFit.textContent = `${Math.round((state.view.ppi / 96) * 100)}%`;
+
+        if (gap < -0.001) {
+          overflowBanner.classList.remove('hidden');
+          overflowBannerText.textContent = `⚠ Los elementos (${fmt(sumW)}) exceden el ancho de la pared (${fmt(state.wall.w)}) por ${fmt(sumW - state.wall.w)}.`;
+        } else {
+          overflowBanner.classList.add('hidden');
+        }
+      }
+
+      // =========================================================================
+      // 6. Inspector Synchronization
+      // =========================================================================
+      function syncInspector() {
+        wallWInput.value = state.wall.w.toFixed(2);
+        wallHInput.value = state.wall.h.toFixed(2);
+
+        // Rebuild items list
+        itemsListEl.replaceChildren();
+        state.items.forEach((item, index) => {
+          const isSel = state.selectedTarget === 'item' && state.selectedId === item.id;
+          const li = document.createElement('li');
+          li.className = `flex items-center justify-between gap-2 px-2 py-1.5 rounded-md border text-xs cursor-pointer ${
+            isSel
+              ? 'border-[var(--primary)] bg-[var(--background)]'
+              : 'border-[var(--border)] bg-transparent hover:border-[var(--primary)]'
+          }`;
+
+          const left = document.createElement('button');
+          left.type = 'button';
+          left.className = 'flex items-center gap-2 min-w-0 flex-1 text-left';
+          left.innerHTML = `
+            <span class="w-3 h-3 rounded-sm shrink-0" style="background:${item.color}"></span>
+            <span class="font-medium truncate">${escapeHtml(item.name)}</span>
+            <span class="font-mono tabular-nums text-[var(--muted-foreground)] ml-auto shrink-0">${item.w.toFixed(2)}×${item.h.toFixed(2)}"</span>
+          `;
+          left.addEventListener('click', () => {
+            state.selectedTarget = 'item';
+            state.selectedId = item.id;
+            render();
+            syncInspector();
+          });
+
+          const actions = document.createElement('div');
+          actions.className = 'flex items-center gap-0.5 shrink-0';
+
+          const btnUp = document.createElement('button');
+          btnUp.type = 'button';
+          btnUp.title = 'Mover a la izquierda';
+          btnUp.setAttribute('aria-label', `Mover ${item.name} antes`);
+          btnUp.className = 'px-1 py-0.5 rounded hover:bg-[var(--card)] text-[var(--muted-foreground)]';
+          btnUp.textContent = '↑';
+          btnUp.disabled = index === 0;
+          if (index === 0) btnUp.style.opacity = '0.3';
+          btnUp.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (index > 0) {
+              [state.items[index - 1], state.items[index]] = [state.items[index], state.items[index - 1]];
+              if (state.autoDistribute) distributeEqually(true);
+              else { render(); syncInspector(); }
+            }
+          });
+
+          const btnDown = document.createElement('button');
+          btnDown.type = 'button';
+          btnDown.title = 'Mover a la derecha';
+          btnDown.setAttribute('aria-label', `Mover ${item.name} después`);
+          btnDown.className = 'px-1 py-0.5 rounded hover:bg-[var(--card)] text-[var(--muted-foreground)]';
+          btnDown.textContent = '↓';
+          btnDown.disabled = index === state.items.length - 1;
+          if (index === state.items.length - 1) btnDown.style.opacity = '0.3';
+          btnDown.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (index < state.items.length - 1) {
+              [state.items[index + 1], state.items[index]] = [state.items[index], state.items[index + 1]];
+              if (state.autoDistribute) distributeEqually(true);
+              else { render(); syncInspector(); }
+            }
+          });
+
+          actions.append(btnUp, btnDown);
+          li.append(left, actions);
+          itemsListEl.appendChild(li);
+        });
+
+        // Selected item panel
+        const sel = state.selectedTarget === 'item' ? state.items.find(i => i.id === state.selectedId) : null;
+        if (!sel) {
+          selEmpty.classList.remove('hidden');
+          selForm.classList.add('hidden');
+          selBadge.textContent = '';
+        } else {
+          selEmpty.classList.add('hidden');
+          selForm.classList.remove('hidden');
+          selBadge.textContent = `#${sel.id}`;
+          if (document.activeElement !== selName) selName.value = sel.name;
+          if (document.activeElement !== selW) selW.value = sel.w.toFixed(2);
+          if (document.activeElement !== selH) selH.value = sel.h.toFixed(2);
+          if (document.activeElement !== selX) selX.value = sel.x.toFixed(2);
+          if (document.activeElement !== selY) selY.value = sel.y.toFixed(2);
+          selColor.value = sel.color;
+          btnRemoveImage.classList.toggle('hidden', !sel.image);
+        }
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      // =========================================================================
+      // 7. Snap Engine (Corners, Midpoints, Edges)
+      // =========================================================================
+      function getSnapTargets() {
+        const pts = [];
+        const addRect = (x, y, w, h) => {
+          pts.push(
+            { x, y }, { x: x + w, y }, { x, y: y + h }, { x: x + w, y: y + h },
+            { x: x + w / 2, y }, { x: x + w / 2, y: y + h },
+            { x, y: y + h / 2 }, { x: x + w, y: y + h / 2 },
+            { x: x + w / 2, y: y + h / 2 }
+          );
+        };
+        addRect(0, 0, state.wall.w, state.wall.h);
+        for (const it of state.items) addRect(it.x, it.y, it.w, it.h);
+        return pts;
+      }
+
+      function snapPoint(ix, iy) {
+        if (!state.snapEnabled) return { x: ix, y: iy, snapped: false };
+        const thresholdIn = 12 / state.view.ppi;
+        let best = null;
+        let bestDist = thresholdIn;
+        for (const p of getSnapTargets()) {
+          const d = Math.hypot(p.x - ix, p.y - iy);
+          if (d < bestDist) {
+            bestDist = d;
+            best = p;
+          }
+        }
+        if (best) return { x: best.x, y: best.y, snapped: true };
+        // Soft snap to grid if grid is visible
+        if (state.showGrid) {
+          const g = state.gridStep / 2;
+          const gx = Math.round(ix / g) * g;
+          const gy = Math.round(iy / g) * g;
+          if (Math.hypot(gx - ix, gy - iy) < thresholdIn * 0.5) {
+            return { x: gx, y: gy, snapped: true };
+          }
+        }
+        return { x: ix, y: iy, snapped: false };
+      }
+
+      // =========================================================================
+      // 8. Pointer Interactions (Drag, Resize, Pan, Measure)
+      // =========================================================================
+      let drag = null; // { mode, ... }
+      let spaceHeld = false;
+
+      svg.addEventListener('pointerdown', (evt) => {
+        svg.setPointerCapture(evt.pointerId);
+        const pt = getSvgPoint(evt);
+
+        // Middle mouse button or Pan tool or Spacebar -> Pan
+        if (evt.button === 1 || state.tool === 'pan' || spaceHeld) {
+          drag = { mode: 'pan', startPx: pt.px, startPy: pt.py, origOx: state.view.ox, origOy: state.view.oy };
+          viewport.classList.add('is-panning');
+          return;
+        }
+
+        // Measure Tool (supports both click-drag and click-A -> click-B)
+        if (state.tool === 'measure') {
+          const sp = snapPoint(pt.ix, pt.iy);
+          if (state.activeMeasure && !drag) {
+            let tx = sp.x, ty = sp.y;
+            if (evt.shiftKey) {
+              if (Math.abs(tx - state.activeMeasure.x1) >= Math.abs(ty - state.activeMeasure.y1)) ty = state.activeMeasure.y1;
+              else tx = state.activeMeasure.x1;
+            }
+            const dist = Math.hypot(tx - state.activeMeasure.x1, ty - state.activeMeasure.y1);
+            if (dist > 0.02) {
+              state.measures.push({ id: Date.now(), x1: state.activeMeasure.x1, y1: state.activeMeasure.y1, x2: tx, y2: ty });
+              announce(`Medición agregada: ${dist.toFixed(2)} pulgadas`);
+            }
+            state.activeMeasure = null;
+            render();
+            return;
+          }
+          state.activeMeasure = { x1: sp.x, y1: sp.y, x2: sp.x, y2: sp.y };
+          drag = { mode: 'measure' };
+          render();
+          return;
+        }
+
+        // Check Resize Handle hit
+        const handleEl = evt.target.closest('.cad-handle');
+        if (handleEl) {
+          const targetType = handleEl.getAttribute('data-handle-target');
+          const dir = handleEl.getAttribute('data-dir');
+          if (targetType === 'wall') {
+            state.selectedTarget = 'wall';
+            drag = {
+              mode: 'resize-wall', dir,
+              startIx: pt.ix, startIy: pt.iy,
+              origW: state.wall.w, origH: state.wall.h
+            };
+          } else {
+            const id = Number(handleEl.getAttribute('data-item-id'));
+            const item = state.items.find(i => i.id === id);
+            if (item) {
+              state.selectedTarget = 'item';
+              state.selectedId = id;
+              drag = {
+                mode: 'resize-item', dir, item,
+                startIx: pt.ix, startIy: pt.iy,
+                origX: item.x, origY: item.y, origW: item.w, origH: item.h,
+                ratio: item.w / item.h
+              };
+            }
+          }
+          render();
+          syncInspector();
+          return;
+        }
+
+        // Check Item hit
+        const itemEl = evt.target.closest('[data-item-id]');
+        if (itemEl) {
+          const id = Number(itemEl.getAttribute('data-item-id'));
+          const item = state.items.find(i => i.id === id);
+          if (item) {
+            state.selectedTarget = 'item';
+            state.selectedId = id;
+            drag = {
+              mode: 'move-item', item,
+              startIx: pt.ix, startIy: pt.iy,
+              origX: item.x, origY: item.y
+            };
+            render();
+            syncInspector();
+            return;
+          }
+        }
+
+        // Check Wall hit
+        if (evt.target.getAttribute('data-hit') === 'wall') {
+          state.selectedTarget = 'wall';
+          state.selectedId = null;
+          render();
+          syncInspector();
+          return;
+        }
+
+        // Clicked empty space -> Deselect
+        state.selectedTarget = null;
+        state.selectedId = null;
+        render();
+        syncInspector();
+      });
+
+      svg.addEventListener('pointermove', (evt) => {
+        const pt = getSvgPoint(evt);
+        cursorCoords.textContent = `X: ${pt.ix.toFixed(2)} in  Y: ${pt.iy.toFixed(2)} in`;
+
+        // Update hover snap & live measure preview in measure mode
+        if (state.tool === 'measure') {
+          const sp = snapPoint(pt.ix, pt.iy);
+          state.hoverSnap = sp.snapped ? { x: sp.x, y: sp.y } : null;
+          if (state.activeMeasure) {
+            let tx = sp.x, ty = sp.y;
+            if (evt.shiftKey) {
+              if (Math.abs(tx - state.activeMeasure.x1) >= Math.abs(ty - state.activeMeasure.y1)) {
+                ty = state.activeMeasure.y1;
+              } else {
+                tx = state.activeMeasure.x1;
+              }
+            }
+            state.activeMeasure.x2 = tx;
+            state.activeMeasure.y2 = ty;
+            const dist = Math.hypot(tx - state.activeMeasure.x1, ty - state.activeMeasure.y1);
+            liveMeasureReadout.textContent = `Distancia: ${dist.toFixed(2)} in`;
+          }
+          if (!drag || drag.mode === 'measure') {
+            render();
+            if (drag?.mode === 'measure') return;
+          }
+        } else if (state.hoverSnap) {
+          state.hoverSnap = null;
+          if (!drag) render();
+        }
+
+        if (!drag) return;
+
+        if (drag.mode === 'pan') {
+          state.view.ox = drag.origOx + (pt.px - drag.startPx);
+          state.view.oy = drag.origOy + (pt.py - drag.startPy);
+          render();
+          return;
+        }
+
+        if (drag.mode === 'move-item') {
+          let nx = drag.origX + (pt.ix - drag.startIx);
+          let ny = drag.origY + (pt.iy - drag.startIy);
+          if (state.snapEnabled && !evt.altKey) {
+            const snap = 0.05;
+            nx = Math.round(nx / snap) * snap;
+            ny = Math.round(ny / snap) * snap;
+            // Snap vertical center to wall center
+            const centerY = (state.wall.h - drag.item.h) / 2;
+            if (Math.abs(ny - centerY) < 0.08) ny = centerY;
+          }
+          drag.item.x = round2(nx);
+          drag.item.y = round2(ny);
+          render();
+          syncInspector();
+          return;
+        }
+
+        if (drag.mode === 'resize-wall') {
+          const dx = pt.ix - drag.startIx;
+          const dy = pt.iy - drag.startIy;
+          if (drag.dir.includes('e')) state.wall.w = Math.max(0.25, round2(drag.origW + dx));
+          if (drag.dir.includes('s')) state.wall.h = Math.max(0.25, round2(drag.origH + dy));
+          if (state.autoDistribute) distributeEqually(true);
+          else { render(); syncInspector(); }
+          return;
+        }
+
+        if (drag.mode === 'resize-item') {
+          const dx = pt.ix - drag.startIx;
+          const dy = pt.iy - drag.startIy;
+          let nx = drag.origX, ny = drag.origY, nw = drag.origW, nh = drag.origH;
+
+          if (drag.dir.includes('e')) nw = Math.max(0.05, drag.origW + dx);
+          if (drag.dir.includes('s')) nh = Math.max(0.05, drag.origH + dy);
+          if (drag.dir.includes('w')) {
+            nw = Math.max(0.05, drag.origW - dx);
+            nx = drag.origX + (drag.origW - nw);
+          }
+          if (drag.dir.includes('n')) {
+            nh = Math.max(0.05, drag.origH - dy);
+            ny = drag.origY + (drag.origH - nh);
+          }
+
+          if (selLockRatio.checked || evt.shiftKey) {
+            if (drag.dir === 'n' || drag.dir === 's') nw = nh * drag.ratio;
+            else nh = nw / drag.ratio;
+          }
+
+          drag.item.x = round2(nx);
+          drag.item.y = round2(ny);
+          drag.item.w = Math.max(0.05, round2(nw));
+          drag.item.h = Math.max(0.05, round2(nh));
+
+          if (state.autoDistribute) distributeEqually(true);
+          else { render(); syncInspector(); }
+        }
+      });
+
+      svg.addEventListener('pointerup', () => {
+        if (drag?.mode === 'measure' && state.activeMeasure) {
+          const m = state.activeMeasure;
+          const dist = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+          // If user dragged > 0.03 in, commit immediately; otherwise keep active for click-A -> click-B
+          if (dist > 0.03) {
+            state.measures.push({ id: Date.now(), x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2 });
+            announce(`Medición agregada: ${dist.toFixed(2)} pulgadas`);
+            state.activeMeasure = null;
+            render();
+          }
+        }
+        drag = null;
+        viewport.classList.remove('is-panning');
+      });
+
+      // Mouse wheel zoom centered on cursor
+      svg.addEventListener('wheel', (evt) => {
+        evt.preventDefault();
+        const pt = getSvgPoint(evt);
+        const factor = evt.deltaY < 0 ? 1.12 : 1 / 1.12;
+        const nextPpi = clamp(state.view.ppi * factor, 12, 800);
+        state.view.ox = pt.px - pt.ix * nextPpi;
+        state.view.oy = pt.py - pt.iy * nextPpi;
+        state.view.ppi = nextPpi;
+        render();
+      }, { passive: false });
+
+      // =========================================================================
+      // 9. Controls, Keyboard Shortcuts & Toolbar Roving-Tabindex Fallback
+      // =========================================================================
+      function setTool(tool) {
+        state.tool = tool;
+        document.querySelectorAll('[data-tool]').forEach(btn => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.tool === tool));
+        });
+        viewport.classList.toggle('tool-measure', tool === 'measure');
+        viewport.classList.toggle('tool-pan', tool === 'pan');
+        measureBanner.classList.toggle('hidden', tool !== 'measure');
+        if (tool !== 'measure') {
+          state.activeMeasure = null;
+          state.hoverSnap = null;
+        }
+        render();
+      }
+
+      document.querySelectorAll('[data-tool]').forEach(btn => {
+        btn.addEventListener('click', () => setTool(btn.dataset.tool));
+      });
+
+      $('btn-distribute').addEventListener('click', () => distributeEqually(false));
+      $('btn-fit-wall').addEventListener('click', () => {
+        const { sumW, n } = computeEqualGap();
+        state.wall.w = round2(sumW + (n + 1) * 0.25);
+        distributeEqually(false);
+        fitToScreen();
+      });
+
+      $('toggle-dims').addEventListener('click', (e) => {
+        state.showDims = !state.showDims;
+        e.currentTarget.setAttribute('aria-pressed', String(state.showDims));
+        render();
+      });
+      $('toggle-grid').addEventListener('click', (e) => {
+        state.showGrid = !state.showGrid;
+        e.currentTarget.setAttribute('aria-pressed', String(state.showGrid));
+        render();
+      });
+
+      $('btn-zoom-in').addEventListener('click', () => zoomCenter(1.2));
+      $('btn-zoom-out').addEventListener('click', () => zoomCenter(1 / 1.2));
+      $('btn-zoom-fit').addEventListener('click', fitToScreen);
+
+      function zoomCenter(factor) {
+        const rect = svgHost.getBoundingClientRect();
+        const cx = rect.width / 2, cy = rect.height / 2;
+        const ix = pxToInX(cx), iy = pxToInY(cy);
+        const nextPpi = clamp(state.view.ppi * factor, 12, 800);
+        state.view.ox = cx - ix * nextPpi;
+        state.view.oy = cy - iy * nextPpi;
+        state.view.ppi = nextPpi;
+        render();
+      }
+
+      $('btn-clear-measures').addEventListener('click', () => {
+        state.measures = [];
+        liveMeasureReadout.textContent = '';
+        render();
+        announce('Mediciones manuales eliminadas');
+      });
+
+      // Wall inputs
+      const onWallInput = () => {
+        const w = parseFloat(wallWInput.value);
+        const h = parseFloat(wallHInput.value);
+        if (w >= 0.25) state.wall.w = round2(w);
+        if (h >= 0.25) state.wall.h = round2(h);
+        if (state.autoDistribute) distributeEqually(true);
+        else render();
+      };
+      wallWInput.addEventListener('input', onWallInput);
+      wallHInput.addEventListener('input', onWallInput);
+
+      optAutoDist.addEventListener('change', () => {
+        state.autoDistribute = optAutoDist.checked;
+        if (state.autoDistribute) distributeEqually(true);
+      });
+
+      // Add element & quick presets
+      function addElement(w = 0.75, h = 0.75) {
+        const idx = state.items.length;
+        const item = {
+          id: nextId++,
+          name: `Logo ${idx + 1}`,
+          w, h, x: 0, y: 0,
+          color: PALETTE[idx % PALETTE.length],
+          image: null
+        };
+        state.items.push(item);
+        state.selectedTarget = 'item';
+        state.selectedId = item.id;
+        if (state.autoDistribute) distributeEqually(true);
+        else {
+          item.y = (state.wall.h - item.h) / 2;
+          render();
+          syncInspector();
+        }
+        announce(`Agregado ${item.name} de ${w} por ${h} pulgadas`);
+      }
+
+      $('btn-add-item').addEventListener('click', () => addElement(0.75, 0.75));
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [w, h] = btn.dataset.preset.split(',').map(Number);
+          addElement(w, h);
+        });
+      });
+
+      // Selected item inputs
+      const getSel = () => state.items.find(i => i.id === state.selectedId);
+      selName.addEventListener('input', () => {
+        const it = getSel(); if (!it) return;
+        it.name = selName.value;
+        render();
+        // Update label in list without losing focus
+        const row = itemsListEl.children[state.items.indexOf(it)];
+        if (row) row.querySelector('.font-medium').textContent = it.name;
+      });
+      selW.addEventListener('input', () => {
+        const it = getSel(); if (!it) return;
+        const v = parseFloat(selW.value);
+        if (!(v >= 0.05)) return;
+        const ratio = it.w / it.h;
+        it.w = round2(v);
+        if (selLockRatio.checked) {
+          it.h = Math.max(0.05, round2(it.w / ratio));
+          selH.value = it.h.toFixed(2);
+        }
+        if (state.autoDistribute) distributeEqually(true);
+        else { render(); syncInspector(); }
+      });
+      selH.addEventListener('input', () => {
+        const it = getSel(); if (!it) return;
+        const v = parseFloat(selH.value);
+        if (!(v >= 0.05)) return;
+        const ratio = it.w / it.h;
+        it.h = round2(v);
+        if (selLockRatio.checked) {
+          it.w = Math.max(0.05, round2(it.h * ratio));
+          selW.value = it.w.toFixed(2);
+        }
+        if (state.autoDistribute) distributeEqually(true);
+        else { render(); syncInspector(); }
+      });
+      selX.addEventListener('input', () => {
+        const it = getSel(); if (!it) return;
+        const v = parseFloat(selX.value);
+        if (!Number.isNaN(v)) { it.x = round2(v); render(); }
+      });
+      selY.addEventListener('input', () => {
+        const it = getSel(); if (!it) return;
+        const v = parseFloat(selY.value);
+        if (!Number.isNaN(v)) { it.y = round2(v); render(); }
+      });
+      selColor.addEventListener('input', () => {
+        const it = getSel(); if (!it) return;
+        it.color = selColor.value;
+        render(); syncInspector();
+      });
+
+      selImageInput.addEventListener('change', () => {
+        const it = getSel();
+        const file = selImageInput.files?.[0];
+        if (!it || !file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          it.image = reader.result;
+          render();
+          syncInspector();
+          announce(`Imagen cargada en ${it.name}`);
+        };
+        reader.readAsDataURL(file);
+        selImageInput.value = '';
+      });
+      btnRemoveImage.addEventListener('click', () => {
+        const it = getSel(); if (!it) return;
+        it.image = null;
+        render(); syncInspector();
+      });
+
+      $('btn-dup-item').addEventListener('click', () => {
+        const it = getSel(); if (!it) return;
+        const copy = { ...it, id: nextId++, name: `${it.name} copia`, color: PALETTE[state.items.length % PALETTE.length] };
+        state.items.push(copy);
+        state.selectedId = copy.id;
+        if (state.autoDistribute) distributeEqually(true);
+        else { render(); syncInspector(); }
+      });
+
+      $('btn-del-item').addEventListener('click', () => {
+        const idx = state.items.findIndex(i => i.id === state.selectedId);
+        if (idx === -1) return;
+        const removed = state.items.splice(idx, 1)[0];
+        state.selectedId = state.items[Math.max(0, idx - 1)]?.id ?? null;
+        state.selectedTarget = state.selectedId ? 'item' : null;
+        if (state.autoDistribute && state.items.length > 0) distributeEqually(true);
+        else { render(); syncInspector(); }
+        announce(`Eliminado ${removed.name}`);
+      });
+
+      // Dimension & Grid toggles
+      $('dim-wall').addEventListener('change', (e) => { state.dimWall = e.target.checked; render(); });
+      $('dim-items').addEventListener('change', (e) => { state.dimItems = e.target.checked; render(); });
+      $('dim-gaps').addEventListener('change', (e) => { state.dimGaps = e.target.checked; render(); });
+      $('opt-snap').addEventListener('change', (e) => { state.snapEnabled = e.target.checked; });
+      $('grid-step').addEventListener('change', (e) => { state.gridStep = parseFloat(e.target.value); render(); });
+
+      // Mobile sidebar toggle
+      $('btn-toggle-sidebar').addEventListener('click', (e) => {
+        const isHidden = inspectorPanel.classList.contains('hidden');
+        inspectorPanel.classList.toggle('hidden', !isHidden);
+        inspectorPanel.classList.toggle('flex', isHidden);
+        inspectorPanel.classList.toggle('absolute', isHidden);
+        inspectorPanel.classList.toggle('inset-y-0', isHidden);
+        inspectorPanel.classList.toggle('right-0', isHidden);
+        inspectorPanel.classList.toggle('shadow-xl', isHidden);
+        e.currentTarget.setAttribute('aria-expanded', String(isHidden));
+      });
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', (e) => {
+        if (e.target.matches('input, textarea, select')) return;
+        if (e.code === 'Space') { spaceHeld = true; viewport.classList.add('tool-pan'); }
+        if (e.key === 'v' || e.key === 'V') setTool('select');
+        if (e.key === 'm' || e.key === 'M') setTool('measure');
+        if (e.key === 'h' || e.key === 'H') setTool('pan');
+        if (e.key === 'd' || e.key === 'D') distributeEqually(false);
+        if (e.key === '0') fitToScreen();
+        if (e.key === '+' || e.key === '=') zoomCenter(1.2);
+        if (e.key === '-') zoomCenter(1 / 1.2);
+        if (e.key === 'Escape') {
+          state.activeMeasure = null;
+          setTool('select');
+        }
+        if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedTarget === 'item') {
+          $('btn-del-item').click();
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          spaceHeld = false;
+          if (state.tool !== 'pan') viewport.classList.remove('tool-pan');
+        }
+      });
+
+      // Roving-tabindex fallback for toolbar when native focusgroup is unsupported
+      if (!('focusGroup' in HTMLElement.prototype)) {
+        const bar = $('main-toolbar');
+        const items = [...bar.querySelectorAll('button')];
+        items.forEach((b, i) => (b.tabIndex = i ? -1 : 0));
+        bar.addEventListener('focusin', ({ target }) => {
+          if (items.includes(target)) items.forEach((b) => (b.tabIndex = b === target ? 0 : -1));
+        });
+        bar.addEventListener('keydown', (e) => {
+          const idx = items.indexOf(document.activeElement);
+          if (idx === -1) return;
+          const rtl = getComputedStyle(bar).direction === 'rtl';
+          const delta = e.key === 'ArrowRight' ? (rtl ? -1 : 1)
+            : e.key === 'ArrowLeft' ? (rtl ? 1 : -1)
+            : 0;
+          if (delta) {
+            e.preventDefault();
+            items[(idx + delta + items.length) % items.length].focus();
+          } else if (e.key === 'Home') {
+            e.preventDefault(); items[0].focus();
+          } else if (e.key === 'End') {
+            e.preventDefault(); items[items.length - 1].focus();
+          }
+        });
+      }
+
+      // =========================================================================
+      // 10. Clean Vector Export (SVG at real inches, PNG 300 DPI, PDF real scale)
+      // =========================================================================
+      function buildExportSvgString() {
+        // Export in clean high-contrast print blueprint style (white background, crisp dark technical lines)
+        // Units: 1 inch = 96 SVG user units (CSS standard), width/height attributes in "in"
+        const PPI = 96;
+        const padIn = 0.95; // margin for dimensions around wall
+        const totalWIn = state.wall.w + padIn * 2;
+        const totalHIn = state.wall.h + padIn * 2 + 0.35; // extra bottom space for technical title block
+        const W = totalWIn * PPI;
+        const H = totalHIn * PPI;
+        const ox = padIn * PPI;
+        const oy = padIn * PPI;
+
+        const sx = (v) => ox + v * PPI;
+        const sy = (v) => oy + v * PPI;
+
+        const parts = [];
+        parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${totalWIn.toFixed(3)}in" height="${totalHIn.toFixed(3)}in" viewBox="0 0 ${W.toFixed(2)} ${H.toFixed(2)}">`);
+        parts.push(`<defs>
+          <marker id="ex-a-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 9 1.5 L 1 5 L 9 8.5 z" fill="#0f172a"/></marker>
+          <marker id="ex-a-e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0f172a"/></marker>
+          <marker id="ex-b-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 9 1.5 L 1 5 L 9 8.5 z" fill="#2563eb"/></marker>
+          <marker id="ex-b-e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2563eb"/></marker>
+          <marker id="ex-m-s" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 9 1.5 L 1 5 L 9 8.5 z" fill="#d97706"/></marker>
+          <marker id="ex-m-e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#d97706"/></marker>
+        </defs>`);
+
+        // White paper background
+        parts.push(`<rect x="0" y="0" width="${W.toFixed(2)}" height="${H.toFixed(2)}" fill="#ffffff"/>`);
+
+        // Optional grid inside wall
+        if (state.showGrid) {
+          const step = state.gridStep;
+          for (let gx = step; gx < state.wall.w; gx = Math.round((gx + step) * 1000) / 1000) {
+            parts.push(`<line x1="${sx(gx).toFixed(2)}" y1="${sy(0).toFixed(2)}" x2="${sx(gx).toFixed(2)}" y2="${sy(state.wall.h).toFixed(2)}" stroke="#e2e8f0" stroke-width="0.75"/>`);
+          }
+          for (let gy = step; gy < state.wall.h; gy = Math.round((gy + step) * 1000) / 1000) {
+            parts.push(`<line x1="${sx(0).toFixed(2)}" y1="${sy(gy).toFixed(2)}" x2="${sx(state.wall.w).toFixed(2)}" y2="${sy(gy).toFixed(2)}" stroke="#e2e8f0" stroke-width="0.75"/>`);
+          }
+        }
+
+        // Wall
+        parts.push(`<rect x="${sx(0).toFixed(2)}" y="${sy(0).toFixed(2)}" width="${(state.wall.w * PPI).toFixed(2)}" height="${(state.wall.h * PPI).toFixed(2)}" fill="none" stroke="#0f172a" stroke-width="1.75"/>`);
+        parts.push(`<line x1="${sx(0).toFixed(2)}" y1="${sy(state.wall.h / 2).toFixed(2)}" x2="${sx(state.wall.w).toFixed(2)}" y2="${sy(state.wall.h / 2).toFixed(2)}" stroke="#94a3b8" stroke-width="0.75" stroke-dasharray="4 4"/>`);
+
+        // Items
+        for (const it of state.items) {
+          const ix = sx(it.x), iy = sy(it.y), iw = it.w * PPI, ih = it.h * PPI;
+          parts.push(`<rect x="${ix.toFixed(2)}" y="${iy.toFixed(2)}" width="${iw.toFixed(2)}" height="${ih.toFixed(2)}" fill="${it.color}" fill-opacity="${it.image ? '0.06' : '0.16'}" stroke="${it.color}" stroke-width="1.5"/>`);
+          if (it.image) {
+            parts.push(`<image href="${it.image}" x="${(ix + 1).toFixed(2)}" y="${(iy + 1).toFixed(2)}" width="${Math.max(0, iw - 2).toFixed(2)}" height="${Math.max(0, ih - 2).toFixed(2)}" preserveAspectRatio="xMidYMid meet"/>`);
+          }
+          if (iw >= 28 && ih >= 18) {
+            parts.push(`<text x="${(ix + iw / 2).toFixed(2)}" y="${(iy + ih / 2 + 4).toFixed(2)}" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="600" fill="#0f172a">${escapeHtml(it.name)}</text>`);
+          }
+        }
+
+        // Helper for export dimension lines
+        const addExpDim = (x1, y1, x2, y2, offsetPx, ori, label, color, mk) => {
+          const px1 = sx(x1), py1 = sy(y1), px2 = sx(x2), py2 = sy(y2);
+          let dx1, dy1, dx2, dy2;
+          const sign = offsetPx >= 0 ? 1 : -1;
+          if (ori === 'h') {
+            dx1 = px1; dx2 = px2; dy1 = py1 + offsetPx; dy2 = py2 + offsetPx;
+            parts.push(`<line x1="${px1}" y1="${py1 + sign * 3}" x2="${dx1}" y2="${dy1 + sign * 5}" stroke="${color}" stroke-width="0.8" stroke-opacity="0.6"/>`);
+            parts.push(`<line x1="${px2}" y1="${py2 + sign * 3}" x2="${dx2}" y2="${dy2 + sign * 5}" stroke="${color}" stroke-width="0.8" stroke-opacity="0.6"/>`);
+          } else {
+            dy1 = py1; dy2 = py2; dx1 = px1 + offsetPx; dx2 = px2 + offsetPx;
+            parts.push(`<line x1="${px1 + sign * 3}" y1="${py1}" x2="${dx1 + sign * 5}" y2="${dy1}" stroke="${color}" stroke-width="0.8" stroke-opacity="0.6"/>`);
+            parts.push(`<line x1="${px2 + sign * 3}" y1="${py2}" x2="${dx2 + sign * 5}" y2="${dy2}" stroke="${color}" stroke-width="0.8" stroke-opacity="0.6"/>`);
+          }
+          const span = Math.hypot(dx2 - dx1, dy2 - dy1);
+          const mkAttr = span >= 14 ? ` marker-start="url(#${mk}-s)" marker-end="url(#${mk}-e)"` : '';
+          parts.push(`<line x1="${dx1.toFixed(2)}" y1="${dy1.toFixed(2)}" x2="${dx2.toFixed(2)}" y2="${dy2.toFixed(2)}" stroke="${color}" stroke-width="1.1"${mkAttr}/>`);
+          const mx = (dx1 + dx2) / 2;
+          let my = (dy1 + dy2) / 2;
+          const tw = Math.max(42, label.length * 6.8 + 8);
+          if (ori === 'h' && span < tw + 6) my += sign * 13;
+          const tf = ori === 'v' ? `translate(${mx.toFixed(2)},${my.toFixed(2)}) rotate(-90)` : `translate(${mx.toFixed(2)},${my.toFixed(2)})`;
+          parts.push(`<g transform="${tf}">
+            <rect x="${(-tw / 2).toFixed(2)}" y="-8" width="${tw.toFixed(2)}" height="16" rx="2.5" fill="#ffffff" stroke="${color}" stroke-width="0.6" stroke-opacity="0.5"/>
+            <text x="0" y="3.5" text-anchor="middle" font-family="monospace" font-size="10.5" font-weight="600" fill="${color}">${label}</text>
+          </g>`);
+        };
+
+        if (state.showDims) {
+          if (state.dimWall) {
+            addExpDim(0, 0, state.wall.w, 0, -40, 'h', fmt(state.wall.w), '#0f172a', 'ex-a');
+            addExpDim(0, 0, 0, state.wall.h, -40, 'v', fmt(state.wall.h), '#0f172a', 'ex-a');
+          }
+          if (state.dimItems) {
+            for (const it of state.items) {
+              addExpDim(it.x, it.y, it.x + it.w, it.y, -15, 'h', fmt(it.w), '#475569', 'ex-a');
+              addExpDim(it.x + it.w, it.y, it.x + it.w, it.y + it.h, 15, 'v', fmt(it.h), '#475569', 'ex-a');
+            }
+          }
+          if (state.dimGaps && state.items.length > 0) {
+            const sorted = [...state.items].sort((a, b) => a.x - b.x);
+            const gaps = [{ x1: 0, x2: sorted[0].x }];
+            for (let i = 0; i < sorted.length - 1; i++) gaps.push({ x1: sorted[i].x + sorted[i].w, x2: sorted[i + 1].x });
+            gaps.push({ x1: sorted[sorted.length - 1].x + sorted[sorted.length - 1].w, x2: state.wall.w });
+            gaps.forEach((gp, idx) => {
+              const dist = gp.x2 - gp.x1;
+              const stagger = (Math.abs(dist) * PPI < 48 && idx % 2 === 1) ? 20 : 0;
+              addExpDim(gp.x1, state.wall.h, gp.x2, state.wall.h, 28 + stagger, 'h', fmt(dist), '#2563eb', 'ex-b');
+            });
+          }
+        }
+
+        // Manual measurements
+        for (const m of state.measures) {
+          const px1 = sx(m.x1), py1 = sy(m.y1), px2 = sx(m.x2), py2 = sy(m.y2);
+          const dist = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
+          parts.push(`<line x1="${px1.toFixed(2)}" y1="${py1.toFixed(2)}" x2="${px2.toFixed(2)}" y2="${py2.toFixed(2)}" stroke="#d97706" stroke-width="1.4" marker-start="url(#ex-m-s)" marker-end="url(#ex-m-e)"/>`);
+          const mx = (px1 + px2) / 2, my = (py1 + py2) / 2 - 10;
+          parts.push(`<rect x="${(mx - 26).toFixed(2)}" y="${(my - 8).toFixed(2)}" width="52" height="16" rx="3" fill="#ffffff" stroke="#d97706" stroke-width="0.8"/>`);
+          parts.push(`<text x="${mx.toFixed(2)}" y="${(my + 3.5).toFixed(2)}" text-anchor="middle" font-family="monospace" font-size="10.5" font-weight="700" fill="#d97706">${fmt(dist)}</text>`);
+        }
+
+        // Technical footer caption
+        const { n, sumW, gap } = computeEqualGap();
+        const footerY = H - 12;
+        parts.push(`<text x="${ox.toFixed(2)}" y="${footerY.toFixed(2)}" font-family="monospace" font-size="10" fill="#475569">Pared: ${state.wall.w.toFixed(2)} × ${state.wall.h.toFixed(2)} in | Elementos: ${n} (${sumW.toFixed(2)} in) | Espacio equitativo: ${gap.toFixed(2)} in | Escala 1:1</text>`);
+        parts.push('</svg>');
+
+        return { svgString: parts.join('\n'), widthIn: totalWIn, heightIn: totalHIn, widthPx: W, heightPx: H };
+      }
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportSvg() {
+        const { svgString } = buildExportSvgString();
+        triggerDownload(new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' }), 'plano-tecnico.svg');
+        announce('Plano exportado en formato SVG');
+      }
+
+      function renderExportToCanvas(dpi = 300) {
+        return new Promise((resolve, reject) => {
+          const exp = buildExportSvgString();
+          const scale = dpi / 96;
+          const cw = Math.round(exp.widthPx * scale);
+          const ch = Math.round(exp.heightPx * scale);
+          const blob = new Blob([exp.svgString], { type: 'image/svg+xml;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = cw;
+            canvas.height = ch;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, cw, ch);
+            ctx.drawImage(img, 0, 0, cw, ch);
+            URL.revokeObjectURL(url);
+            resolve({ canvas, ...exp });
+          };
+          img.onerror = (err) => { URL.revokeObjectURL(url); reject(err); };
+          img.src = url;
+        });
+      }
+
+      async function exportPng() {
+        try {
+          const { canvas } = await renderExportToCanvas(300);
+          canvas.toBlob((blob) => {
+            if (blob) triggerDownload(blob, 'plano-tecnico-300dpi.png');
+            announce('Plano exportado en formato PNG');
+          }, 'image/png');
+        } catch (err) {
+          console.error(err);
+          announce('Error al exportar PNG');
+        }
+      }
+
+      // Zero-dependency real PDF 1.4 generator at exact inch scale (1 in = 72 pt)
+      async function exportPdf() {
+        try {
+          const { canvas, widthIn, heightIn } = await renderExportToCanvas(300);
+          const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.96);
+          const base64 = jpegDataUrl.split(',')[1];
+          const raw = atob(base64);
+          const imgBytes = new Uint8Array(raw.length);
+          for (let i = 0; i < raw.length; i++) imgBytes[i] = raw.charCodeAt(i);
+
+          const ptW = (widthIn * 72).toFixed(2);
+          const ptH = (heightIn * 72).toFixed(2);
+          const enc = new TextEncoder();
+          const chunks = [];
+          const offsets = [0];
+          let pos = 0;
+
+          const pushStr = (s) => { const b = enc.encode(s); chunks.push(b); pos += b.length; };
+          const pushBytes = (b) => { chunks.push(b); pos += b.length; };
+          const startObj = (n) => { offsets[n] = pos; pushStr(`${n} 0 obj\n`); };
+
+          pushStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+
+          // 1: Catalog
+          startObj(1);
+          pushStr('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+          // 2: Pages
+          startObj(2);
+          pushStr('<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+
+          // 3: Page (exact dimensions in inches * 72 pt)
+          startObj(3);
+          pushStr(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${ptW} ${ptH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`);
+
+          // 4: Image XObject (DCTDecode JPEG)
+          startObj(4);
+          pushStr(`<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imgBytes.length} >>\nstream\n`);
+          pushBytes(imgBytes);
+          pushStr('\nendstream\nendobj\n');
+
+          // 5: Page Content Stream
+          const content = `q ${ptW} 0 0 ${ptH} 0 0 cm /Im0 Do Q\n`;
+          startObj(5);
+          pushStr(`<< /Length ${content.length} >>\nstream\n${content}endstream\nendobj\n`);
+
+          // XRef table
+          const xrefPos = pos;
+          pushStr(`xref\n0 6\n0000000000 65535 f \n`);
+          for (let i = 1; i <= 5; i++) {
+            pushStr(`${String(offsets[i]).padStart(10, '0')} 00000 n \n`);
+          }
+          pushStr(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`);
+
+          const pdfBlob = new Blob(chunks, { type: 'application/pdf' });
+          triggerDownload(pdfBlob, 'plano-tecnico-escala-real.pdf');
+          announce('Plano exportado en formato PDF a escala real');
+        } catch (err) {
+          console.error(err);
+          announce('Error al exportar PDF');
+        }
+      }
+
+      $('btn-export-svg').addEventListener('click', exportSvg);
+      $('btn-export-png').addEventListener('click', exportPng);
+      $('btn-export-pdf').addEventListener('click', exportPdf);
+
+      // =========================================================================
+      // 11. Initialization & Live Resize/Theme Sync
+      // =========================================================================
+      const ro = new ResizeObserver(() => render());
+      ro.observe(svgHost);
+      
+      window.addEventListener('themechange', render);
+
+      // Standalone Theme Switcher
+      const rootEl = document.documentElement;
+      const themeIcon = document.getElementById("theme-icon");
+      const applyTheme = (mode) => {
+        rootEl.setAttribute("data-theme", mode);
+        if (themeIcon) themeIcon.textContent = mode === "dark" ? "☀️" : "🌙";
+        render();
+      };
+      const savedTheme = localStorage.getItem("cad-theme");
+      const initialTheme = savedTheme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      applyTheme(initialTheme);
+      document.getElementById("btn-theme-toggle")?.addEventListener("click", () => {
+        const next = rootEl.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        localStorage.setItem("cad-theme", next);
+        applyTheme(next);
+      });
+
+      distributeEqually(true);
+      requestAnimationFrame(() => {
+        fitToScreen();
+      });
+    })();
+  </script>
+</body>
+</html>
