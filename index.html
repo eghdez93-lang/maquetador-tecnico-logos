@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Maquetador Técnico — Distribución en Pulgadas (in)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -36,11 +36,12 @@
       --success: #22c55e;
     }
 
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
       margin: 0;
       padding: 0;
       height: 100%;
+      overscroll-behavior: none;
       color-scheme: light dark;
       accent-color: var(--primary);
     }
@@ -55,6 +56,17 @@
         min-inline-size: 40px;
         min-block-size: 40px;
       }
+      /* Prevent iOS Safari auto-zoom on form inputs */
+      input[type="number"],
+      input[type="text"],
+      select {
+        font-size: 16px !important;
+        min-height: 42px;
+      }
+      input[type="checkbox"] {
+        width: 20px;
+        height: 20px;
+      }
     }
     button:focus-visible,
     input:focus-visible,
@@ -62,7 +74,8 @@
       outline: 2px solid var(--primary);
       outline-offset: 2px;
     }
-    [role="toolbar"] button[aria-pressed="true"] {
+    [role="toolbar"] button[aria-pressed="true"],
+    .mobile-dock-btn[aria-pressed="true"] {
       background-color: var(--primary);
       color: var(--primary-foreground);
       border-color: var(--primary);
@@ -75,8 +88,13 @@
 
     @media (prefers-reduced-motion: no-preference) {
       button, .panel-transition {
-        transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 120ms ease;
+        transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 180ms ease;
       }
+    }
+
+    /* Mobile Bottom Dock safe area */
+    .safe-bottom {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
     }
 
     /* Technical SVG canvas interactions */
@@ -110,7 +128,8 @@
     }
 
     @media (forced-colors: active) {
-      [role="toolbar"] button[aria-pressed="true"] {
+      [role="toolbar"] button[aria-pressed="true"],
+      .mobile-dock-btn[aria-pressed="true"] {
         background-color: Highlight;
         color: HighlightText;
         border-color: Highlight;
@@ -127,8 +146,8 @@
   <p id="a11y-status" role="status" aria-live="polite" class="sr-only"></p>
 
   <!-- Top Header & CAD Toolbar -->
-  <header class="shrink-0 bg-[var(--card)] border-b border-[var(--border)] px-3 py-2 flex flex-wrap items-center justify-between gap-2 z-20">
-    <div class="flex items-center gap-2.5 min-w-0">
+  <header class="shrink-0 bg-[var(--card)] border-b border-[var(--border)] px-3 py-2 flex items-center justify-between gap-2 z-20">
+    <div class="flex items-center gap-2 min-w-0">
       <div class="w-7 h-7 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0">
         <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="3" width="18" height="18" rx="2"/>
@@ -136,13 +155,36 @@
         </svg>
       </div>
       <div class="min-w-0">
-        <h1 class="text-sm font-semibold leading-tight truncate">Maquetador Técnico CAD</h1>
-        <p class="text-xs text-[var(--muted-foreground)] leading-tight truncate">Distribución de precisión en pulgadas (in)</p>
+        <h1 class="text-sm font-semibold leading-tight truncate">Maquetador CAD</h1>
+        <p class="hidden sm:block text-xs text-[var(--muted-foreground)] leading-tight truncate">Distribución de precisión en pulgadas (in)</p>
       </div>
     </div>
 
-    <!-- Main Interactive Toolbar -->
-    <div id="main-toolbar" role="toolbar" focusgroup="toolbar wrap" aria-label="Herramientas de maquetación" aria-controls="cad-svg" class="flex flex-wrap items-center gap-1.5">
+    <!-- Mobile Quick Header Actions (< lg) -->
+    <div class="flex lg:hidden items-center gap-1.5 shrink-0">
+      <button type="button" id="m-btn-distribute" title="Distribuir equitativamente"
+        class="px-3 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold inline-flex items-center gap-1.5 active:scale-95">
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="6" width="6" height="12" rx="1"/>
+          <path d="M4 4v16M20 4v16"/>
+        </svg>
+        <span>Distribuir</span>
+      </button>
+      <button type="button" id="m-btn-export" aria-label="Exportar plano" title="Exportar SVG, PNG o PDF"
+        class="px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-medium inline-flex items-center gap-1 active:scale-95">
+        <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span class="hidden xs:inline">Exportar</span>
+      </button>
+      <button type="button" id="m-btn-theme" aria-label="Cambiar tema claro u oscuro" title="Cambiar tema"
+        class="w-9 h-9 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs inline-flex items-center justify-center active:scale-95">
+        <span class="theme-icon-sync" aria-hidden="true">🌙</span>
+      </button>
+    </div>
+
+    <!-- Desktop Main Interactive Toolbar (lg+) -->
+    <div id="main-toolbar" role="toolbar" focusgroup="toolbar wrap" aria-label="Herramientas de maquetación" aria-controls="cad-svg" class="hidden lg:flex flex-wrap items-center gap-1.5">
       <!-- Mode Group -->
       <div role="group" aria-label="Modo de cursor" class="flex items-center gap-1">
         <button type="button" id="tool-select" data-tool="select" aria-pressed="true" aria-label="Seleccionar y mover (V)" title="Seleccionar y mover (V)"
@@ -150,7 +192,7 @@
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/>
           </svg>
-          <span class="hidden sm:inline">Selección</span>
+          <span>Selección</span>
         </button>
 
         <button type="button" id="tool-measure" data-tool="measure" aria-pressed="false" aria-label="Regla manual (M)" title="Regla manual: medir distancia entre 2 puntos (M)"
@@ -159,7 +201,7 @@
             <path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/>
             <path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/>
           </svg>
-          <span class="hidden sm:inline">Regla</span>
+          <span>Regla</span>
         </button>
 
         <button type="button" id="tool-pan" data-tool="pan" aria-pressed="false" aria-label="Desplazar lienzo (H)" title="Desplazar lienzo (H o Espacio)"
@@ -194,7 +236,7 @@
           <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 7h18M3 7l3-3M3 7l3 3M21 7l-3-3M21 7l-3 3M3 17h18"/>
           </svg>
-          <span class="hidden md:inline">Cotas</span>
+          <span>Cotas</span>
         </button>
 
         <button type="button" id="toggle-grid" aria-pressed="true" aria-label="Mostrar u ocultar cuadrícula" title="Mostrar/ocultar cuadrícula en pulgadas"
@@ -203,7 +245,7 @@
             <rect x="3" y="3" width="18" height="18" rx="1"/>
             <path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>
           </svg>
-          <span class="hidden md:inline">Cuadrícula</span>
+          <span>Cuadrícula</span>
         </button>
       </div>
 
@@ -231,20 +273,10 @@
           class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)]">PDF</button>
       </div>
 
-      
       <!-- Theme Toggle -->
       <button type="button" id="btn-theme-toggle" aria-label="Cambiar tema claro u oscuro" title="Cambiar tema claro/oscuro"
         class="px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium inline-flex items-center justify-center hover:border-[var(--primary)]">
-        <span id="theme-icon" aria-hidden="true">🌙</span>
-      </button>
-
-      <!-- Mobile Inspector Toggle -->
-      <button type="button" id="btn-toggle-sidebar" aria-expanded="false" aria-label="Abrir panel de propiedades" title="Panel de propiedades"
-        class="lg:hidden px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium inline-flex items-center gap-1">
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/>
-        </svg>
-        <span>Panel</span>
+        <span id="theme-icon" class="theme-icon-sync" aria-hidden="true">🌙</span>
       </button>
     </div>
   </header>
@@ -256,19 +288,19 @@
     <main id="viewport" class="flex-1 relative min-w-0 bg-[var(--background)] overflow-hidden flex flex-col">
       <!-- Overflow Warning Banner (shown only when elements exceed wall width) -->
       <div id="overflow-banner" class="hidden shrink-0 px-3 py-1.5 bg-[var(--error)] text-[var(--primary-foreground)] text-xs font-medium flex items-center justify-between gap-2">
-        <span id="overflow-banner-text">⚠ Los elementos exceden el ancho de la pared.</span>
-        <button type="button" id="btn-fit-wall" class="underline font-semibold whitespace-nowrap">Ajustar pared</button>
+        <span id="overflow-banner-text" class="truncate">⚠ Los elementos exceden el ancho de la pared.</span>
+        <button type="button" id="btn-fit-wall" class="underline font-semibold whitespace-nowrap shrink-0">Ajustar pared</button>
       </div>
 
       <!-- Ruler hint banner when Measure tool is active -->
       <div id="measure-banner" class="hidden shrink-0 px-3 py-1.5 bg-[var(--card)] border-b border-[var(--border)] text-xs flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
-          <span class="inline-block w-2 h-2 rounded-full bg-[var(--primary)]"></span>
-          <span><strong>Modo Regla:</strong> Haz clic en un punto inicial y luego en un punto final (o arrastra). Snap automático a bordes y esquinas.</span>
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="inline-block w-2 h-2 rounded-full bg-[var(--warning)] shrink-0"></span>
+          <span class="truncate"><strong>Regla:</strong> Toca punto A y luego punto B (o arrastra).</span>
         </div>
-        <div class="flex items-center gap-2">
-          <span id="live-measure-readout" class="font-mono tabular-nums text-[var(--muted-foreground)]"></span>
-          <button type="button" id="btn-clear-measures" class="px-2 py-0.5 rounded border border-[var(--border)] hover:border-[var(--primary)] text-xs">Limpiar mediciones</button>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="live-measure-readout" class="font-mono tabular-nums font-semibold text-[var(--warning)]"></span>
+          <button type="button" id="btn-clear-measures" class="px-2.5 py-1 rounded border border-[var(--border)] hover:border-[var(--primary)] text-xs">Limpiar</button>
         </div>
       </div>
 
@@ -305,31 +337,127 @@
           <g id="layer-rulers"></g>
         </svg>
 
-        <!-- Floating coordinate & snap pill -->
-        <div class="pointer-events-none absolute bottom-3 left-3 bg-[var(--card)] border border-[var(--border)] rounded-md px-2.5 py-1 text-xs font-mono tabular-nums text-[var(--muted-foreground)] shadow-sm flex items-center gap-3">
+        <!-- Floating coordinate & snap pill (desktop) -->
+        <div class="hidden sm:flex pointer-events-none absolute bottom-3 left-3 bg-[var(--card)] border border-[var(--border)] rounded-md px-2.5 py-1 text-xs font-mono tabular-nums text-[var(--muted-foreground)] shadow-sm items-center gap-3">
           <span id="cursor-coords">X: 0.00 in  Y: 0.00 in</span>
           <span class="opacity-40">|</span>
           <span id="unit-badge" class="text-[var(--foreground)] font-semibold">Unidades: in</span>
         </div>
+
+        <!-- Mobile subtle pinch hint badge (auto-hides on first touch) -->
+        <div id="mobile-touch-hint" class="lg:hidden pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 bg-[var(--card)]/90 border border-[var(--border)] rounded-full px-3 py-1 text-xs text-[var(--muted-foreground)] shadow-sm whitespace-nowrap">
+          Pellizca con 2 dedos para zoom · Doble toque para ajustar
+        </div>
       </div>
 
       <!-- Bottom Formula & Status Bar -->
-      <footer class="shrink-0 bg-[var(--card)] border-t border-[var(--border)] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums">
-          <span>Pared: <strong id="stat-wall" class="text-[var(--foreground)]">3.58 × 1.94 in</strong></span>
-          <span>Elementos: <strong id="stat-count" class="text-[var(--foreground)]">3</strong> (<span id="stat-sum-w">1.75 in</span>)</span>
-          <span>Espacio equitativo: <strong id="stat-gap" class="text-[var(--primary)]">0.46 in</strong></span>
+      <footer class="shrink-0 bg-[var(--card)] border-t border-[var(--border)] px-3 py-1.5 flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-x-3 gap-y-0.5 font-mono tabular-nums overflow-x-auto whitespace-nowrap">
+          <span>Pared: <strong id="stat-wall" class="text-[var(--foreground)]">3.58×1.94"</strong></span>
+          <span class="hidden sm:inline">Elementos: <strong id="stat-count" class="text-[var(--foreground)]">3</strong> (<span id="stat-sum-w">1.75 in</span>)</span>
+          <span>Espacio: <strong id="stat-gap" class="text-[var(--primary)]">0.46 in</strong></span>
         </div>
-        <div id="stat-formula" class="font-mono tabular-nums text-[var(--muted-foreground)] truncate">
+        <div id="stat-formula" class="hidden md:block font-mono tabular-nums text-[var(--muted-foreground)] truncate">
           (3.58 − 1.75) / (3 + 1) = 0.46 in
         </div>
       </footer>
+
+      <!-- Thumb-Friendly Mobile Bottom Action Dock (< lg) -->
+      <nav aria-label="Herramientas rápidas móviles" class="lg:hidden shrink-0 bg-[var(--card)] border-t border-[var(--border)] px-2 pt-1.5 safe-bottom grid grid-cols-6 gap-1 z-20">
+        <button type="button" id="m-tool-select" data-tool="select" aria-pressed="true"
+          class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border border-transparent text-xs font-medium">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/>
+          </svg>
+          <span class="text-[11px] leading-none">Mover</span>
+        </button>
+
+        <button type="button" id="m-tool-measure" data-tool="measure" aria-pressed="false"
+          class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border border-transparent text-xs font-medium">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/>
+            <path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/>
+          </svg>
+          <span class="text-[11px] leading-none">Regla</span>
+        </button>
+
+        <button type="button" id="m-toggle-dims" aria-pressed="true"
+          class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border border-transparent text-xs font-medium">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7h18M3 7l3-3M3 7l3 3M21 7l-3-3M21 7l-3 3M3 17h18"/>
+          </svg>
+          <span class="text-[11px] leading-none">Cotas</span>
+        </button>
+
+        <button type="button" id="m-btn-fit"
+          class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border border-transparent text-xs font-medium active:bg-[var(--background)]">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>
+          </svg>
+          <span class="text-[11px] leading-none">Ajustar</span>
+        </button>
+
+        <button type="button" id="m-btn-add"
+          class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border border-transparent text-xs font-medium active:bg-[var(--background)]">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>
+          </svg>
+          <span class="text-[11px] leading-none">+ Logo</span>
+        </button>
+
+        <button type="button" id="btn-toggle-sidebar" aria-expanded="false"
+          class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-xs font-semibold">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/>
+          </svg>
+          <span class="text-[11px] leading-none">Editar</span>
+        </button>
+      </nav>
     </main>
 
-    <!-- Right Inspector Sidebar -->
+    <!-- Backdrop for Mobile Bottom Sheets -->
+    <div id="mobile-backdrop" class="hidden lg:hidden fixed inset-0 bg-black/50 backdrop-blur-[1px] z-30"></div>
+
+    <!-- Mobile Export Bottom Sheet -->
+    <div id="mobile-export-sheet" role="dialog" aria-modal="true" aria-label="Exportar plano"
+      class="hidden lg:hidden fixed inset-x-0 bottom-0 bg-[var(--card)] border-t border-[var(--border)] rounded-t-2xl shadow-2xl z-40 p-4 safe-bottom space-y-3">
+      <div class="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-1"></div>
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold">Exportar plano técnico</h2>
+        <button type="button" id="m-close-export" class="px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium">Cerrar</button>
+      </div>
+      <div class="grid grid-cols-1 gap-2">
+        <button type="button" id="m-export-svg" class="w-full py-3 px-4 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm font-medium flex items-center justify-between active:scale-[0.99]">
+          <span>Descargar SVG Vectorial</span>
+          <span class="text-xs font-mono text-[var(--muted-foreground)]">Escala 1:1 (in)</span>
+        </button>
+        <button type="button" id="m-export-png" class="w-full py-3 px-4 rounded-xl border border-[var(--border)] bg-[var(--background)] text-sm font-medium flex items-center justify-between active:scale-[0.99]">
+          <span>Descargar Imagen PNG</span>
+          <span class="text-xs font-mono text-[var(--muted-foreground)]">Alta res 300 DPI</span>
+        </button>
+        <button type="button" id="m-export-pdf" class="w-full py-3 px-4 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-sm font-semibold flex items-center justify-between active:scale-[0.99]">
+          <span>Descargar PDF a Escala Real</span>
+          <span class="text-xs font-mono opacity-90">Listo p/ imprenta</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Right Inspector Sidebar (Desktop) / Bottom Sheet Drawer (Mobile) -->
     <aside id="inspector-panel" aria-label="Propiedades y configuración"
-      class="hidden lg:flex flex-col w-80 xl:w-[340px] shrink-0 bg-[var(--sidebar)] border-l border-[var(--border)] min-h-0 overflow-hidden z-30">
-      <div class="flex-1 overflow-y-auto thin-scroll p-3 space-y-4">
+      class="hidden lg:flex flex-col w-80 xl:w-[340px] shrink-0 bg-[var(--sidebar)] border-l border-[var(--border)] min-h-0 overflow-hidden z-40">
+      <!-- Mobile Bottom-Sheet Header -->
+      <div class="lg:hidden shrink-0 bg-[var(--card)] border-b border-[var(--border)] px-4 pt-2.5 pb-2.5">
+        <div class="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mb-2"></div>
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-semibold">Medidas y Elementos</span>
+          <button type="button" id="btn-close-sidebar"
+            class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">
+            Listo ✕
+          </button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto thin-scroll p-3 space-y-4 safe-bottom">
 
         <!-- Section 1: Contenedor ("Pared") -->
         <section class="bg-[var(--card)] border border-[var(--card-border)] rounded-lg p-3 space-y-2.5">
@@ -340,12 +468,12 @@
           <div class="grid grid-cols-2 gap-2">
             <label class="block space-y-1">
               <span class="text-xs text-[var(--muted-foreground)]">Ancho (in)</span>
-              <input id="wall-w" type="number" step="0.01" min="0.25" max="500" value="3.58"
+              <input id="wall-w" type="number" inputmode="decimal" step="0.01" min="0.25" max="500" value="3.58"
                 class="num-input w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
             </label>
             <label class="block space-y-1">
               <span class="text-xs text-[var(--muted-foreground)]">Alto (in)</span>
-              <input id="wall-h" type="number" step="0.01" min="0.25" max="500" value="1.94"
+              <input id="wall-h" type="number" inputmode="decimal" step="0.01" min="0.25" max="500" value="1.94"
                 class="num-input w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
             </label>
           </div>
@@ -360,18 +488,18 @@
           <div class="flex items-center justify-between gap-2">
             <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Elementos (Logos)</h2>
             <button type="button" id="btn-add-item"
-              class="px-2 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">
+              class="px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium hover:opacity-90">
               + Agregar
             </button>
           </div>
 
           <!-- Quick size presets -->
-          <div class="flex flex-wrap items-center gap-1">
-            <span class="text-xs text-[var(--muted-foreground)] mr-1">Rápido:</span>
-            <button type="button" data-preset="1,1" class="preset-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-xs font-mono hover:border-[var(--primary)]">1×1"</button>
-            <button type="button" data-preset="0.5,0.5" class="preset-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-xs font-mono hover:border-[var(--primary)]">0.5×0.5"</button>
-            <button type="button" data-preset="0.25,0.25" class="preset-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-xs font-mono hover:border-[var(--primary)]">0.25×0.25"</button>
-            <button type="button" data-preset="1.5,0.75" class="preset-btn px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-xs font-mono hover:border-[var(--primary)]">1.5×0.75"</button>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs text-[var(--muted-foreground)] mr-0.5">Rápido:</span>
+            <button type="button" data-preset="1,1" class="preset-btn px-2.5 py-1.5 lg:py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-xs font-mono hover:border-[var(--primary)]">1×1"</button>
+            <button type="button" data-preset="0.5,0.5" class="preset-btn px-2.5 py-1.5 lg:py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-xs font-mono hover:border-[var(--primary)]">0.5×0.5"</button>
+            <button type="button" data-preset="0.25,0.25" class="preset-btn px-2.5 py-1.5 lg:py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-xs font-mono hover:border-[var(--primary)]">0.25×0.25"</button>
+            <button type="button" data-preset="1.5,0.75" class="preset-btn px-2.5 py-1.5 lg:py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-xs font-mono hover:border-[var(--primary)]">1.5×0.75"</button>
           </div>
 
           <!-- Items List -->
@@ -385,7 +513,7 @@
             <span id="sel-badge" class="text-xs font-mono text-[var(--primary)]"></span>
           </div>
           <div id="sel-empty" class="text-xs text-[var(--muted-foreground)] py-1">
-            Haz clic en un elemento del lienzo o de la lista para editar sus medidas, posición o cargar una imagen de logo.
+            Toca un elemento en el lienzo o en la lista para editar sus medidas, posición o cargar una imagen de logo.
           </div>
           <div id="sel-form" class="hidden space-y-2.5">
             <label class="block space-y-1">
@@ -396,24 +524,24 @@
             <div class="grid grid-cols-2 gap-2">
               <label class="block space-y-1">
                 <span class="text-xs text-[var(--muted-foreground)]">Ancho (in)</span>
-                <input id="sel-w" type="number" step="0.01" min="0.05" max="500"
+                <input id="sel-w" type="number" inputmode="decimal" step="0.01" min="0.05" max="500"
                   class="num-input w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
               </label>
               <label class="block space-y-1">
                 <span class="text-xs text-[var(--muted-foreground)]">Alto (in)</span>
-                <input id="sel-h" type="number" step="0.01" min="0.05" max="500"
+                <input id="sel-h" type="number" inputmode="decimal" step="0.01" min="0.05" max="500"
                   class="num-input w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
               </label>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <label class="block space-y-1">
                 <span class="text-xs text-[var(--muted-foreground)]">Posición X (in)</span>
-                <input id="sel-x" type="number" step="0.01"
+                <input id="sel-x" type="number" inputmode="decimal" step="0.01"
                   class="num-input w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
               </label>
               <label class="block space-y-1">
                 <span class="text-xs text-[var(--muted-foreground)]">Posición Y (in)</span>
-                <input id="sel-y" type="number" step="0.01"
+                <input id="sel-y" type="number" inputmode="decimal" step="0.01"
                   class="num-input w-full px-2.5 py-1.5 text-xs font-mono rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]" />
               </label>
             </div>
@@ -424,20 +552,20 @@
               </label>
               <label class="flex items-center gap-1.5 text-xs cursor-pointer">
                 <span class="text-[var(--muted-foreground)]">Color</span>
-                <input id="sel-color" type="color" class="w-6 h-6 rounded border border-[var(--border)] bg-transparent cursor-pointer p-0" />
+                <input id="sel-color" type="color" class="w-8 h-8 lg:w-6 lg:h-6 rounded border border-[var(--border)] bg-transparent cursor-pointer p-0" />
               </label>
             </div>
             <!-- Upload custom logo image -->
             <div class="pt-1 border-t border-[var(--card-border)] flex items-center justify-between gap-2">
-              <label class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium cursor-pointer hover:border-[var(--primary)] inline-flex items-center gap-1.5">
+              <label class="px-3 py-2 lg:py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium cursor-pointer hover:border-[var(--primary)] inline-flex items-center gap-1.5">
                 <input id="sel-image-input" type="file" accept="image/*,.svg" class="sr-only" />
                 <span>Cargar imagen / SVG</span>
               </label>
               <button type="button" id="btn-remove-image" class="hidden text-xs text-[var(--muted-foreground)] hover:text-[var(--error)]">Quitar imagen</button>
             </div>
-            <div class="flex items-center gap-1.5 pt-1">
-              <button type="button" id="btn-dup-item" class="flex-1 px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs hover:border-[var(--primary)]">Duplicar</button>
-              <button type="button" id="btn-del-item" class="flex-1 px-2 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs text-[var(--error)] hover:border-[var(--error)]">Eliminar</button>
+            <div class="flex items-center gap-2 pt-1">
+              <button type="button" id="btn-dup-item" class="flex-1 px-2 py-2.5 lg:py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:border-[var(--primary)]">Duplicar</button>
+              <button type="button" id="btn-del-item" class="flex-1 px-2 py-2.5 lg:py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium text-[var(--error)] hover:border-[var(--error)]">Eliminar</button>
             </div>
           </div>
         </section>
@@ -445,7 +573,7 @@
         <!-- Section 4: Cotas y Cuadrícula -->
         <section class="bg-[var(--card)] border border-[var(--card-border)] rounded-lg p-3 space-y-2">
           <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Cotas y Cuadrícula</h2>
-          <div class="space-y-1.5 text-xs">
+          <div class="space-y-2 text-xs">
             <label class="flex items-center gap-2 cursor-pointer">
               <input id="dim-wall" type="checkbox" checked class="rounded" />
               <span>Cotas de la pared (ancho y alto)</span>
@@ -608,7 +736,7 @@
       function fitToScreen() {
         const rect = svgHost.getBoundingClientRect();
         if (rect.width < 20 || rect.height < 20) return;
-        const marginPx = 110;
+        const marginPx = rect.width < 520 ? 54 : 110;
         const availW = Math.max(80, rect.width - marginPx * 2);
         const availH = Math.max(80, rect.height - marginPx * 2);
         const ppi = Math.min(availW / Math.max(state.wall.w, 0.5), availH / Math.max(state.wall.h, 0.5));
@@ -1009,6 +1137,8 @@
         updateStatusBar();
       }
 
+      const isCoarsePointer = () => window.matchMedia('(pointer: coarse)').matches;
+
       function drawHandles(parent, ix, iy, iw, ih, targetType, itemId, strokeColor, fillColor, dirs) {
         const x1 = inToPxX(ix), y1 = inToPxY(iy);
         const x2 = inToPxX(ix + iw), y2 = inToPxY(iy + ih);
@@ -1018,17 +1148,22 @@
           e: [x2, ym], se: [x2, y2], s: [xm, y2],
           sw: [x1, y2], w: [x1, ym]
         };
-        const size = targetType === 'wall' ? 9 : 8;
+        const coarse = isCoarsePointer();
+        const size = coarse ? (targetType === 'wall' ? 12 : 11) : (targetType === 'wall' ? 9 : 8);
+        const hitR = coarse ? 19 : 11;
         for (const dir of dirs) {
           const [hx, hy] = coords[dir];
-          el('rect', {
-            x: hx - size / 2, y: hy - size / 2, width: size, height: size, rx: 1.5,
-            fill: fillColor, stroke: strokeColor, 'stroke-width': 1.75,
+          const g = el('g', {
             class: 'cad-handle',
             'data-handle-target': targetType,
             'data-item-id': itemId ?? '',
             'data-dir': dir
           }, parent);
+          el('circle', { cx: hx, cy: hy, r: hitR, fill: 'transparent' }, g);
+          el('rect', {
+            x: hx - size / 2, y: hy - size / 2, width: size, height: size, rx: 2,
+            fill: fillColor, stroke: strokeColor, 'stroke-width': 2
+          }, g);
         }
       }
 
@@ -1222,7 +1357,7 @@
 
       function snapPoint(ix, iy) {
         if (!state.snapEnabled) return { x: ix, y: iy, snapped: false };
-        const thresholdIn = 12 / state.view.ppi;
+        const thresholdIn = (isCoarsePointer() ? 22 : 12) / state.view.ppi;
         let best = null;
         let bestDist = thresholdIn;
         for (const p of getSnapTargets()) {
@@ -1246,14 +1381,45 @@
       }
 
       // =========================================================================
-      // 8. Pointer Interactions (Drag, Resize, Pan, Measure)
+      // 8. Pointer Interactions (Drag, Resize, Pan, Pinch-Zoom, Measure)
       // =========================================================================
       let drag = null; // { mode, ... }
       let spaceHeld = false;
+      const activePointers = new Map(); // pointerId -> { px, py }
+      let pinchState = null;
+      let lastBgTapTime = 0;
+      const mobileTouchHint = $('mobile-touch-hint');
+
+      function startPinch() {
+        const pts = [...activePointers.values()];
+        if (pts.length < 2) return;
+        const [a, b] = pts;
+        const mx = (a.px + b.px) / 2;
+        const my = (a.py + b.py) / 2;
+        const dist = Math.max(10, Math.hypot(b.px - a.px, b.py - a.py));
+        pinchState = {
+          dist0: dist,
+          ppi0: state.view.ppi,
+          worldMx: pxToInX(mx),
+          worldMy: pxToInY(my)
+        };
+        // Cancel any single-finger drag or live measure when second finger touches
+        drag = null;
+        state.activeMeasure = null;
+      }
 
       svg.addEventListener('pointerdown', (evt) => {
-        svg.setPointerCapture(evt.pointerId);
+        if (mobileTouchHint) mobileTouchHint.classList.add('hidden');
+        try { svg.setPointerCapture(evt.pointerId); } catch {}
         const pt = getSvgPoint(evt);
+        activePointers.set(evt.pointerId, { px: pt.px, py: pt.py });
+
+        // Multi-touch: 2 fingers -> Pinch-to-Zoom + 2-Finger Pan
+        if (activePointers.size === 2) {
+          startPinch();
+          return;
+        }
+        if (activePointers.size > 2) return;
 
         // Middle mouse button or Pan tool or Spacebar -> Pan
         if (evt.button === 1 || state.tool === 'pan' || spaceHeld) {
@@ -1345,9 +1511,21 @@
           return;
         }
 
-        // Clicked empty space -> Deselect
+        // Clicked/tapped empty space -> Double-tap fits to screen; single tap pans on touch or deselects
+        const now = Date.now();
+        if (now - lastBgTapTime < 320) {
+          lastBgTapTime = 0;
+          fitToScreen();
+          return;
+        }
+        lastBgTapTime = now;
+
         state.selectedTarget = null;
         state.selectedId = null;
+        if (evt.pointerType === 'touch') {
+          // On phones, dragging empty canvas naturally pans the view!
+          drag = { mode: 'pan', startPx: pt.px, startPy: pt.py, origOx: state.view.ox, origOy: state.view.oy };
+        }
         render();
         syncInspector();
       });
@@ -1355,6 +1533,24 @@
       svg.addEventListener('pointermove', (evt) => {
         const pt = getSvgPoint(evt);
         cursorCoords.textContent = `X: ${pt.ix.toFixed(2)} in  Y: ${pt.iy.toFixed(2)} in`;
+
+        if (activePointers.has(evt.pointerId)) {
+          activePointers.set(evt.pointerId, { px: pt.px, py: pt.py });
+        }
+
+        // Handle active 2-finger pinch-zoom + pan
+        if (pinchState && activePointers.size >= 2) {
+          const [a, b] = [...activePointers.values()];
+          const mx = (a.px + b.px) / 2;
+          const my = (a.py + b.py) / 2;
+          const dist = Math.max(10, Math.hypot(b.px - a.px, b.py - a.py));
+          const nextPpi = clamp(pinchState.ppi0 * (dist / pinchState.dist0), 12, 800);
+          state.view.ppi = nextPpi;
+          state.view.ox = mx - pinchState.worldMx * nextPpi;
+          state.view.oy = my - pinchState.worldMy * nextPpi;
+          render();
+          return;
+        }
 
         // Update hover snap & live measure preview in measure mode
         if (state.tool === 'measure') {
@@ -1372,7 +1568,7 @@
             state.activeMeasure.x2 = tx;
             state.activeMeasure.y2 = ty;
             const dist = Math.hypot(tx - state.activeMeasure.x1, ty - state.activeMeasure.y1);
-            liveMeasureReadout.textContent = `Distancia: ${dist.toFixed(2)} in`;
+            liveMeasureReadout.textContent = `${dist.toFixed(2)} in`;
           }
           if (!drag || drag.mode === 'measure') {
             render();
@@ -1451,7 +1647,10 @@
         }
       });
 
-      svg.addEventListener('pointerup', () => {
+      const onPointerEnd = (evt) => {
+        activePointers.delete(evt.pointerId);
+        if (activePointers.size < 2) pinchState = null;
+
         if (drag?.mode === 'measure' && state.activeMeasure) {
           const m = state.activeMeasure;
           const dist = Math.hypot(m.x2 - m.x1, m.y2 - m.y1);
@@ -1465,7 +1664,9 @@
         }
         drag = null;
         viewport.classList.remove('is-panning');
-      });
+      };
+      svg.addEventListener('pointerup', onPointerEnd);
+      svg.addEventListener('pointercancel', onPointerEnd);
 
       // Mouse wheel zoom centered on cursor
       svg.addEventListener('wheel', (evt) => {
@@ -1688,16 +1889,66 @@
       $('opt-snap').addEventListener('change', (e) => { state.snapEnabled = e.target.checked; });
       $('grid-step').addEventListener('change', (e) => { state.gridStep = parseFloat(e.target.value); render(); });
 
-      // Mobile sidebar toggle
-      $('btn-toggle-sidebar').addEventListener('click', (e) => {
-        const isHidden = inspectorPanel.classList.contains('hidden');
-        inspectorPanel.classList.toggle('hidden', !isHidden);
-        inspectorPanel.classList.toggle('flex', isHidden);
-        inspectorPanel.classList.toggle('absolute', isHidden);
-        inspectorPanel.classList.toggle('inset-y-0', isHidden);
-        inspectorPanel.classList.toggle('right-0', isHidden);
-        inspectorPanel.classList.toggle('shadow-xl', isHidden);
-        e.currentTarget.setAttribute('aria-expanded', String(isHidden));
+      // Mobile Bottom-Sheet Inspector & Export Sheet Controllers
+      const mobileBackdrop = $('mobile-backdrop');
+      const mobileExportSheet = $('mobile-export-sheet');
+      const btnToggleSidebar = $('btn-toggle-sidebar');
+      const mobileSheetClasses = ['fixed', 'inset-x-0', 'bottom-0', 'w-full', 'max-h-[78dvh]', 'rounded-t-2xl', 'border-t', 'border-l-0', 'shadow-2xl'];
+
+      function openMobileInspector() {
+        closeMobileExport();
+        inspectorPanel.classList.remove('hidden');
+        inspectorPanel.classList.add('flex', ...mobileSheetClasses);
+        mobileBackdrop.classList.remove('hidden');
+        btnToggleSidebar?.setAttribute('aria-expanded', 'true');
+      }
+      function closeMobileInspector() {
+        inspectorPanel.classList.add('hidden');
+        inspectorPanel.classList.remove('flex', ...mobileSheetClasses);
+        if (mobileExportSheet.classList.contains('hidden')) {
+          mobileBackdrop.classList.add('hidden');
+        }
+        btnToggleSidebar?.setAttribute('aria-expanded', 'false');
+      }
+      function openMobileExport() {
+        closeMobileInspector();
+        mobileExportSheet.classList.remove('hidden');
+        mobileBackdrop.classList.remove('hidden');
+      }
+      function closeMobileExport() {
+        mobileExportSheet.classList.add('hidden');
+        if (inspectorPanel.classList.contains('hidden') || window.innerWidth >= 1024) {
+          mobileBackdrop.classList.add('hidden');
+        }
+      }
+
+      btnToggleSidebar?.addEventListener('click', () => {
+        if (inspectorPanel.classList.contains('hidden')) openMobileInspector();
+        else closeMobileInspector();
+      });
+      $('btn-close-sidebar')?.addEventListener('click', closeMobileInspector);
+      $('m-btn-export')?.addEventListener('click', openMobileExport);
+      $('m-close-export')?.addEventListener('click', closeMobileExport);
+      mobileBackdrop?.addEventListener('click', () => {
+        closeMobileInspector();
+        closeMobileExport();
+      });
+
+      // Mobile Quick Header & Bottom Dock Actions
+      $('m-btn-distribute')?.addEventListener('click', () => distributeEqually(false));
+      $('m-btn-fit')?.addEventListener('click', fitToScreen);
+      $('m-btn-add')?.addEventListener('click', () => {
+        addElement(0.75, 0.75);
+      });
+      $('m-toggle-dims')?.addEventListener('click', () => {
+        state.showDims = !state.showDims;
+        $('toggle-dims')?.setAttribute('aria-pressed', String(state.showDims));
+        $('m-toggle-dims')?.setAttribute('aria-pressed', String(state.showDims));
+        render();
+      });
+      // Keep desktop toggle-dims in sync with mobile dock button
+      $('toggle-dims')?.addEventListener('click', () => {
+        $('m-toggle-dims')?.setAttribute('aria-pressed', String(state.showDims));
       });
 
       // Keyboard shortcuts
@@ -2003,6 +2254,9 @@
       $('btn-export-svg').addEventListener('click', exportSvg);
       $('btn-export-png').addEventListener('click', exportPng);
       $('btn-export-pdf').addEventListener('click', exportPdf);
+      $('m-export-svg')?.addEventListener('click', () => { closeMobileExport(); exportSvg(); });
+      $('m-export-png')?.addEventListener('click', () => { closeMobileExport(); exportPng(); });
+      $('m-export-pdf')?.addEventListener('click', () => { closeMobileExport(); exportPdf(); });
 
       // =========================================================================
       // 11. Initialization & Live Resize/Theme Sync
@@ -2012,22 +2266,25 @@
       
       window.addEventListener('themechange', render);
 
-      // Standalone Theme Switcher
+      // Standalone Theme Switcher (desktop + mobile)
       const rootEl = document.documentElement;
-      const themeIcon = document.getElementById("theme-icon");
       const applyTheme = (mode) => {
         rootEl.setAttribute("data-theme", mode);
-        if (themeIcon) themeIcon.textContent = mode === "dark" ? "☀️" : "🌙";
+        document.querySelectorAll(".theme-icon-sync").forEach(el => {
+          el.textContent = mode === "dark" ? "☀️" : "🌙";
+        });
         render();
+      };
+      const toggleTheme = () => {
+        const next = rootEl.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        localStorage.setItem("cad-theme", next);
+        applyTheme(next);
       };
       const savedTheme = localStorage.getItem("cad-theme");
       const initialTheme = savedTheme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       applyTheme(initialTheme);
-      document.getElementById("btn-theme-toggle")?.addEventListener("click", () => {
-        const next = rootEl.getAttribute("data-theme") === "dark" ? "light" : "dark";
-        localStorage.setItem("cad-theme", next);
-        applyTheme(next);
-      });
+      document.getElementById("btn-theme-toggle")?.addEventListener("click", toggleTheme);
+      document.getElementById("m-btn-theme")?.addEventListener("click", toggleTheme);
 
       distributeEqually(true);
       requestAnimationFrame(() => {
